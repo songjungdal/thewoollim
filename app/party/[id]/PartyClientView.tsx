@@ -24,6 +24,7 @@ import PartyCtaButtons, { type PartyCtaState } from "./PartyCtaButtons";
 import PartyBottomBar, { type BarFee } from "./PartyBottomBar";
 import DetailPhotos from "./DetailPhotos";
 import PhotoGateModal from "../../components/PhotoGateModal";
+import LoginGateModal from "../../components/LoginGateModal";
 import { fetchVerificationState, photoGateCode, type PhotoGateCode } from "../../lib/verification";
 import { canGoBackInSite } from "../../lib/navHistory";
 import { useMinuteNow } from "../../lib/useMinuteNow";
@@ -82,6 +83,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const [showCartModal, setShowCartModal] = useState(false);
   // 사진 심사 안내창 — [참가하기]에서 사진 승인 전이면 고른 회차를 장바구니에 담은 뒤 띄운다 ( docs/specs/photo-job-verification.md 2-1)
   const [photoGate, setPhotoGate] = useState<{ code: PhotoGateCode; reason: string | null } | null>(null);
+  // 로그인 전 안내창 — 비로그인 상태에서 [참가하기] (docs/specs/homepage-improvement-2026-12.md PR 7)
+  const [loginGateOpen, setLoginGateOpen] = useState(false);
+  const closeLoginGate = useCallback(() => setLoginGateOpen(false), []);
   // 솔로파티 참가 구성 — 고른 참가 항목 id (명세 8-1)
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [participants, setParticipants] = useState<{ male: Participant[]; female: Participant[] }>({ male: [], female: [] });
@@ -370,9 +374,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   // 참가신청 — 카트에 담고 마이페이지 장바구니 자리로 이동 (중복 신청/카트 시 차단)
   const handleCheckout = async () => {
     track("click_join", { party_id: id, logged_in: isLoggedIn ? "yes" : "no" });
-    // 세션 만료 방어 (v5.1) — 미로그인/만료 시 이후 로직(중복체크·카트·결제) 전부 차단
+    // 세션 만료 방어 (v5.1) — 미로그인/만료 시 이후 로직(중복체크·카트·결제) 전부 차단. 미로그인은 안내창에서 가입·로그인을 고른다
     if (!isLoggedIn) {
-      router.push(`/login?redirect=${encodeURIComponent(`/party/${id}/`)}`);
+      setLoginGateOpen(true);
       return;
     }
     if (!(await verifySession())) {
@@ -492,6 +496,13 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const barFee: BarFee = stock.hasOptions && detailItem.options
     ? { kind: "from", price: optionsMinPrice(detailItem.options) }
     : hasSplit ? { kind: "split", male: maleAmt, female: femaleAmt, discountRate } : { kind: "single", price: detailItem.price, discountRate };
+
+  // 로그인 전 안내창의 참가비 — 실제 결제 금액(할인 적용). 참가 구성 파티는 고른 항목, 고르기 전이면 가장 낮은 가격부터
+  const gateFees: { label: string; amount: number; suffix?: string }[] = selectedOption
+    ? [{ label: "남성", amount: selectedOption.priceMale }, { label: "여성", amount: selectedOption.priceFemale }]
+    : barFee.kind === "from" ? [{ label: "참가비", amount: barFee.price, suffix: "부터" }]
+    : barFee.kind === "split" ? [{ label: "남성", amount: discountedPrice(maleAmt, discountRate) }, { label: "여성", amount: discountedPrice(femaleAmt, discountRate) }]
+    : [{ label: "참가비", amount: discountedPrice(detailItem.price, discountRate) }];
 
   // 성별 자리 현황 — 머리 카드·명단 상태 문구. 참가 구성 파티는 회차 자리를 모두 더한다(1부+2부 신청은 두 자리)
   const seatsOf = (g: "male" | "female"): GenderSeats => {
@@ -1092,6 +1103,10 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
 
       <PhotoGateModal code={photoGate?.code ?? null} rejectReason={photoGate?.reason} from={`/party/${id}/`}
         inCart={!!cartLine} closingSoon={!!now && !!cartLine && recruitClosingSoon(detailItem, cartLine.optionId, now)} onClose={() => setPhotoGate(null)} />
+
+      <LoginGateModal open={loginGateOpen && !isLoggedIn} from={`/party/${id}/`}
+        title={[detailItem.title, selectedOption?.name].filter(Boolean).join(" · ")} when={barWhen} place={barPlace} fees={gateFees}
+        calendarDate={detailItem.calendarDate} now={now} onClose={closeLoginGate} />
 
       {/* Cart confirmation modal */}
       <AnimatePresence>

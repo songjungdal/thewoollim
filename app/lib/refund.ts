@@ -61,3 +61,29 @@ export const REFUND_TABLE: Array<{ when: string; rate: string; tone: string }> =
   { when: "파티 3일 전",          rate: "50% 환불",   tone: "text-amber-700 bg-amber-50" },
   { when: "파티 2일 전 ~ 당일",   rate: "환불 불가",   tone: "text-red-700 bg-red-50" },
 ];
+
+/** 개인 사정과 관계없이 늘 함께 보여주는 문장 (app/lib/partyGuides.ts REFUND_NOTE 와 같은 규정) */
+export const HOST_CANCEL_REFUND_NOTICE = "성비 미달이나 주최 측 사정으로 취소되면 전액 환불해요";
+
+/**
+ * 회차를 고를 때 보여주는 환불 안내 한 문장 (docs/specs/homepage-improvement-2026-12.md 공통 규칙 A).
+ * 남은 날과 비율은 위의 daysUntil·refundTier 로만 정한다. 날짜를 모르거나 이미 지난 파티면 null.
+ */
+export function refundNotice(calendarDate: string | undefined, now: Date = new Date()): { days: number; text: string } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(calendarDate ?? "");
+  if (!m || !calendarDate) return null;
+  const days = daysUntil(calendarDate, now);
+  if (days < 0) return null;
+  const today = refundTier(days).rate;
+  if (today >= 1) {
+    // 100% 환불이 되는 마지막 날 — 파티까지 남은 날이 며칠일 때까지 100% 인지 규정에서 찾는다
+    let last = days;
+    while (last > 0 && refundTier(last - 1).rate >= 1) last--;
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - last));
+    return { days, text: `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]})까지 취소하면 100% 환불` };
+  }
+  if (today <= 0) return { days, text: "지금부터는 개인 사정으로 취소하면 환불되지 않아요" };
+  const pct = (r: number) => `${Math.round(r * 100)}%`;
+  const tomorrow = refundTier(days - 1).rate;
+  return { days, text: `오늘 취소하면 ${pct(today)} 환불, ${tomorrow > 0 ? `내일은 ${pct(tomorrow)}` : "내일부터 환불 불가"}` };
+}
