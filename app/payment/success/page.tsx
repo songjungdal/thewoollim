@@ -10,6 +10,7 @@ import Footer from "../../components/Footer";
 import { useAuth, isProfileComplete } from "../../context/AuthContext";
 import { useParties } from "../../lib/useParties";
 import { partyTypeOf } from "../../lib/data";
+import { trackPurchaseOnce } from "../../lib/analytics";
 
 function PaymentSuccessContent() {
   const searchParams = useSearchParams();
@@ -36,6 +37,18 @@ function PaymentSuccessContent() {
   // useParties 는 빈 목록(불러오는 중)으로 시작해 서버 fetch 후 갱신 → 페이지 진입 직후엔
   // 파티가 아직 안 들어왔을 수 있음. 일치 개수가 부족하면 로딩 표시.
   const partiesLoading = ids.length > 0 && parties.length < ids.length;
+
+  // 방문자 측정 — 결제 완료 한 번. 예약 번호로 구분해 새로고침해도 다시 보내지 않는다(예약 번호는 구글로 보내지 않음)
+  useEffect(() => {
+    if (!bookingsSynced || isTest) return;
+    const partyIds = (searchParams.get("ids") || "").split(",").filter(Boolean);
+    if (partyIds.length === 0) return;
+    const bookingIds = bookings
+      .filter(b => partyIds.includes(b.partyId) && b.status !== "cancelled" && b.status !== "refund_completed")
+      .map(b => b.id);
+    // 예약 목록을 못 받았으면 주소(파티 번호·금액)로 구분한다
+    trackPurchaseOnce(bookingIds.length > 0 ? bookingIds : [`${partyIds.join(",")}|${total}`], partyIds);
+  }, [bookingsSynced, bookings, isTest, searchParams, total]);
 
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const pendingHrefRef = useRef<string | null>(null);

@@ -137,6 +137,8 @@ jobs:
           NEXT_PUBLIC_PORTONE_STORE_ID: ${{ secrets.NEXT_PUBLIC_PORTONE_STORE_ID }}
           NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY: ${{ secrets.NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ vars.DEPLOY_SITE_URL || 'https://thewoollim.com' }}
+          # 구글 애널리틱스 측정 ID — 화면에 공개되는 값이라 Secret 이 아니다 (app/lib/analytics.ts)
+          NEXT_PUBLIC_GA_ID: G-93PPHLKG52
         run: npm run build
 
       - name: 배포 패키지 만들기 + 안전 검사 (PHP 문법, 금지 파일)

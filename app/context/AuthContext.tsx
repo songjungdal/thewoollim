@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { clearOnboardingSnooze } from "../lib/onboardingSnooze";
 import type { LivePartyCount } from "../lib/data";
+import { track } from "../lib/analytics";
 
 export type CartItem = { partyId: string; quantity: number; optionId?: string };  // optionId: 참가 구성 파티에서 고른 항목
 
@@ -618,6 +619,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const updated = existing
       ? cartRef.current.map(i => i.partyId === partyId ? row : i)
       : [...cartRef.current, row];
+    if (!existing) track("add_to_cart", { party_id: partyId });
     await persistCart(updated);
   }, [persistCart]);
 

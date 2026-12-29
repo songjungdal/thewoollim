@@ -53,6 +53,7 @@ npm run build        # 정적 빌드 → out/
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 결제위젯 클라이언트 키 |
 | `NEXT_PUBLIC_PORTONE_STORE_ID` | 포트원 상점 ID |
 | `NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY` | 포트원 본인인증 채널 키 |
+| `NEXT_PUBLIC_GA_ID` | (선택) 구글 애널리틱스 측정 ID. 운영 빌드(`deploy.yml`)에만 넣는다. 없으면 측정 도구를 불러오지 않는다 |
 | `NEXT_PUBLIC_SITE_URL` | (선택) sitemap 주소. 기본값 `https://thewoollim.com` |
 | `COMPANY_API_URL` | (선택) 빌드 시 회사정보를 받아올 주소 |
 

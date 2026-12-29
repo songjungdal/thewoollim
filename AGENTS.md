@@ -70,6 +70,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   - 예외: 파티 목록은 빌드할 때도 한 번 받아(`app/lib/buildParties.ts`) 메인·파티 상세 정적 HTML과 검색엔진용 제목·구조화 데이터를 만든다. 받지 못하면 예시 데이터 없이 "불러오는 중"으로 만든다. 예시(가짜) 데이터를 정적 HTML에 넣지 않는다.
 - **주소**: `trailingSlash: true`라서 내부 링크는 `/mypage/`처럼 `/`로 끝낸다.
 - **`NEXT_PUBLIC_*` 값**은 빌드할 때 화면 파일에 박히고 브라우저에 공개된다. 비밀값을 넣지 않는다. 값이 바뀌면 다시 빌드해야 한다.
+- **방문자 측정**(구글 애널리틱스): 반드시 `app/lib/analytics.ts`의 함수로만 보낸다. 개인정보·주소의 `?` 뒤 값을 보내지 않는다. 측정 ID는 `deploy.yml`에만 있다.
 - **시간**: 모든 시간은 한국 시간(KST)이다. 화면 표시는 `app/lib/datetime.ts`의 `formatKST`를 쓴다.
 - **디자인**: 색상·폰트는 `app/globals.css`와 `docs/PROJECT_OVERVIEW.md` 5장을 따른다. 모바일과 PC를 모두 확인한다.
 
