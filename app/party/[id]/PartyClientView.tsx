@@ -10,7 +10,7 @@ import Footer from "../../components/Footer";
 import DiscountArrow from "../../components/DiscountArrow";
 import DiscountBadge from "../../components/DiscountBadge";
 import FitWidth from "../../components/FitWidth";
-import { partyStockStatus, partyRecruitState, stockWithRecruit, partyEventDate, kstHHMM, RECRUIT_CLOSE_BEFORE_MIN, withLiveCounts, dateOnly, partyHasOptions, partyHasDiscount, discountedPrice, partyTypeOf, PARTY_TYPE_LABELS, type Party, type PartyType } from "../../lib/data";
+import { partyStockStatus, partyRecruitState, recruitClosingSoon, stockWithRecruit, partyEventDate, kstHHMM, RECRUIT_CLOSE_BEFORE_MIN, withLiveCounts, dateOnly, partyHasOptions, partyHasDiscount, discountedPrice, partyTypeOf, PARTY_TYPE_LABELS, type Party, type PartyType } from "../../lib/data";
 import PartyOptionPicker, { optionClosedFor } from "./PartyOptionPicker";
 import { PARTY_GUIDES, visibleNotices, markupToGuideText } from "../../lib/partyGuides";
 import { templateFor, normalizeDetail, timelineTitleOf, DEFAULT_ABOUT_TITLE, DEFAULT_APPLY_TITLE, DEFAULT_NOTICE_TITLE, DEFAULT_BEFORE_APPLY_TITLE, type PartyDetail, type DetailImageSlot } from "../../lib/partyDetailTemplates";
@@ -80,7 +80,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   //   (docs/specs/party-recruit-close-cancel.md 3장). 마운트 전(정적 HTML)은 null
   const now = useMinuteNow();
   const [showCartModal, setShowCartModal] = useState(false);
-  // 사진 심사 안내창 — [참가하기]에서 사진 승인 전이면 띄운다 (장바구니 담기는 막지 않음, docs/specs/photo-job-verification.md 2-1)
+  // 사진 심사 안내창 — [참가하기]에서 사진 승인 전이면 고른 회차를 장바구니에 담은 뒤 띄운다 ( docs/specs/photo-job-verification.md 2-1)
   const [photoGate, setPhotoGate] = useState<{ code: PhotoGateCode; reason: string | null } | null>(null);
   // 솔로파티 참가 구성 — 고른 참가 항목 id (명세 8-1)
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -285,6 +285,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const selectedOption = stock.hasOptions
     ? stock.options.find(o => o.id === selectedOptionId && !optionClosedFor(o, profile?.gender)) ?? null
     : null;
+  const cartLine = cart.find(c => c.partyId === id);
   const partyType: PartyType = detailRes?.partyType ?? partyTypeOf(detailItem);
   const typeLabel = PARTY_TYPE_LABELS[partyType];
   // 화면에 그릴 안내 — detail ?? 종류별 템플릿. 응답 전(null)이면 편집 영역을 그리지 않는다.
@@ -388,12 +389,18 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
     const blocked = checkBlockedReason();
     if (blocked) { alert(blocked); return; }
     if (stock.hasOptions && !selectedOption) { alert("참가 항목을 선택해주세요"); return; }
-    // 사진 심사 — 승인 전이면 안내창 (상태를 못 불러오면 그대로 진행, 결제 단계에서 서버가 다시 검사)
+    // 사진 심사만 남았으면 — 고른 회차를 장바구니에 담아 두고 안내창 (이미 담겨 있으면 다시 담지 않고, 항목이 다르면 바꿀지 묻는다).
+    //   상태를 못 불러오면 그대로 진행하고 결제 단계에서 서버가 다시 검사한다
     const vs = await fetchVerificationState();
     const gate = photoGateCode(vs);
-    if (gate) { setPhotoGate({ code: gate, reason: vs?.photo.rejectReason ?? null }); return; }
-
     const inCart = cart.find(c => c.partyId === id);
+    if (gate) {
+      const sameLine = !!inCart && !(selectedOption && inCart.optionId !== selectedOption.id);
+      if (!sameLine && (!inCart || !selectedOption || confirmOptionChange(inCart.optionId, selectedOption.name))) addToCart(id, selectedOption?.id);
+      setPhotoGate({ code: gate, reason: vs?.photo.rejectReason ?? null });
+      return;
+    }
+
     if (inCart && !(selectedOption && inCart.optionId !== selectedOption.id)) {
       alert("이미 장바구니에 담겨 있습니다. 마이페이지에서 결제를 진행해주세요.");
       router.push("/mypage");
@@ -1082,7 +1089,8 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
         <PartyCtaButtons state={ctaState} onCheckout={handleCheckout} onAddToCart={handleAddToCart} />
       </PartyBottomBar>
 
-      <PhotoGateModal code={photoGate?.code ?? null} rejectReason={photoGate?.reason} from={`/party/${id}/`} onClose={() => setPhotoGate(null)} />
+      <PhotoGateModal code={photoGate?.code ?? null} rejectReason={photoGate?.reason} from={`/party/${id}/`}
+        inCart={!!cartLine} closingSoon={!!now && !!cartLine && recruitClosingSoon(detailItem, cartLine.optionId, now)} onClose={() => setPhotoGate(null)} />
 
       {/* Cart confirmation modal */}
       <AnimatePresence>

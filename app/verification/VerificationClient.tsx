@@ -8,7 +8,12 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
 import { track, partyParamFrom } from "../lib/analytics";
+import { recruitClosedForLine, recruitClosingSoon, partyHasOptions, partyOptionById, withLiveCounts } from "../lib/data";
+import { partyShortDate } from "../lib/partySeo";
+import { useParties } from "../lib/useParties";
+import { useMinuteNow } from "../lib/useMinuteNow";
 import {
+  CART_NOT_HELD_NOTICE, CLOSING_SOON_NOTICE, REVIEW_TIME_NOTICE,
   DOC_KINDS, JOB_CONSENT, JOB_STATUS_LABEL, JOB_TYPES, PHOTO_CONSENT, PHOTO_STATUS_LABEL,
   fetchVerificationState, isSafeReturnPath, toUploadJpeg,
   type JobType, type VerificationState,
@@ -120,7 +125,9 @@ export default function VerificationClient() {
   const searchParams = useSearchParams();
   const fromParam = searchParams.get("from") ?? "";
   const from = isSafeReturnPath(fromParam) ? fromParam : "";
-  const { mounted, isLoggedIn, verifySession } = useAuth();
+  const { mounted, isLoggedIn, verifySession, cart, partyCounts } = useAuth();
+  const PARTIES = useParties();
+  const now = useMinuteNow();
 
   const [state, setState] = useState<VerificationState | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -164,6 +171,13 @@ export default function VerificationClient() {
     })();
     return () => { cancelled = true; };
   }, [mounted, isLoggedIn, verifySession, router]);
+
+  // 제출하면 긴 입력 양식이 접혀 완료 안내가 화면 위로 밀려나므로, 사진 심사 영역 맨 위로 맞춘다
+  const photoSectionRef = useRef<HTMLElement>(null);
+  const photoStatus = state?.photo.status;
+  useEffect(() => {
+    if (photoDone && photoStatus === "pending") photoSectionRef.current?.scrollIntoView({ block: "start" });
+  }, [photoDone, photoStatus]);
 
   // 미리보기 주소 정리
   useEffect(() => () => { if (p1) URL.revokeObjectURL(p1.url); }, [p1]);
@@ -258,6 +272,15 @@ export default function VerificationClient() {
   const showPhotoForm = !!photo && (photo.status === "none" || photo.status === "rejected" || photoReplace);
   const showJobForm = !!job && (job.status === "none" || job.status === "rejected" || jobReplace);
   const previewWhich = photo?.status === "pending" ? "pending" : "approved";
+  // 장바구니에 담아 둔 회차 중 아직 신청할 수 있는 것 — 승인 뒤 결제할 회차로 안내한다
+  const keptLines = now ? cart.flatMap(c => {
+    const found = PARTIES.find(p => p.id === c.partyId);
+    if (!found) return [];
+    const p = withLiveCounts(found, partyCounts[found.id]);
+    if (recruitClosedForLine(p, c.optionId, now).closed) return [];
+    const option = partyHasOptions(p) ? partyOptionById(p, c.optionId)?.name : undefined;
+    return [{ id: p.id, title: p.title, when: partyShortDate(p), option, soon: recruitClosingSoon(p, c.optionId, now) }];
+  }) : [];
   const canGoBack = !!from && (!!photo?.approved || !!state?.testUser || !state?.photoRequired);
 
   return (
@@ -292,7 +315,7 @@ export default function VerificationClient() {
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
             {/* ① 사진 심사 (필수) */}
-            <section className="rounded-2xl bg-white p-5 lg:p-7" data-testid="photo-section" aria-labelledby="photo-title">
+            <section ref={photoSectionRef} className="scroll-mt-24 lg:scroll-mt-28 rounded-2xl bg-white p-5 lg:p-7" data-testid="photo-section" aria-labelledby="photo-title">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 id="photo-title" className="flex items-center gap-2 text-xl font-black tracking-tight lg:text-2xl">
                   <Camera size={20} className="text-brand-point-ink" aria-hidden /> 사진 2장 등록
@@ -316,6 +339,24 @@ export default function VerificationClient() {
                 <p className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 break-keep" role="status" data-testid="photo-done">
                   <CheckCircle2 size={18} className="mt-0.5 flex-shrink-0" aria-hidden /> 심사 요청이 접수되었어요. 결과는 문자로 알려드릴게요.
                 </p>
+              )}
+              {photo?.status === "pending" && !photoReplace && (
+                <p className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-[13px] leading-relaxed text-gray-600 break-keep" data-testid="photo-time">{REVIEW_TIME_NOTICE}</p>
+              )}
+              {photo?.status === "pending" && !photo.approved && keptLines.length > 0 && (
+                <div className="mt-3 rounded-xl border border-gray-200 px-4 py-3" data-testid="photo-kept">
+                  <p className="text-sm font-black text-brand-black break-keep">담아 둔 회차</p>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {keptLines.map(l => (
+                      <li key={l.id} className="text-sm text-gray-700 break-keep">
+                        <span className="font-bold text-brand-black">{l.when}</span> {l.title}{l.option ? ` · ${l.option}` : ""}
+                        {l.soon && <span className="block text-[13px] font-bold text-amber-800">{CLOSING_SOON_NOTICE}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2.5 text-sm font-bold text-brand-black break-keep">승인 문자를 받으면 결제해 주세요.</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-gray-600 break-keep">{CART_NOT_HELD_NOTICE}</p>
+                </div>
               )}
 
               {!showPhotoForm && photo && (photo.status === "pending" || photo.status === "approved") && (
@@ -357,6 +398,7 @@ export default function VerificationClient() {
                     <li>· 최근 1년 이내 사진을 권장해요</li>
                     <li>· 파티 당일 신분증 확인 때 등록하신 사진과 대조합니다</li>
                   </ul>
+                  <p className="mt-3 text-[13px] leading-relaxed text-gray-600 break-keep" data-testid="photo-time">{REVIEW_TIME_NOTICE}</p>
                   <div className="mt-4">
                     <ConsentRow consent={PHOTO_CONSENT} checked={agree} onChange={setAgree} testId="photo-agree" />
                   </div>

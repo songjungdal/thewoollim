@@ -417,6 +417,21 @@ export function recruitClosedForLine(party: Party, optionId: string | null | und
   return { closed: item ? item.closed || r.state === "full" : r.closed, cancelled: false };
 }
 
+/** 사진 심사 중인 회원에게 마감이 가깝다고 알리는 기준 — 모집 마감까지 24시간 */
+const CLOSING_SOON_MS = 24 * 60 * 60_000;
+
+/**
+ * 장바구니에 담은 줄의 모집 마감이 24시간 안인지 (이미 마감됐으면 false).
+ * 마감 해제(open_forced)된 파티는 30분 전 규칙이 없으므로 시작 시각을 마감으로 본다.
+ */
+export function recruitClosingSoon(party: Party, optionId: string | null | undefined, now: Date): boolean {
+  if (recruitClosedForLine(party, optionId, now).closed) return false;
+  const r = partyRecruitState(party, now);
+  const item = (optionId ? r.options[optionId] : undefined) ?? r;
+  const end = item.state === "open_forced" ? item.startAt : item.closeAt;
+  return end.getTime() - now.getTime() <= CLOSING_SOON_MS;
+}
+
 /**
  * 모집 상태를 남은 자리 계산에 겹친다 — 시간·관리자 마감이면 allFull, 마감된 참가 항목은 남녀 모두 마감.
  * 메인 카드·상세 버튼·항목 선택이 기존 "정원 마감"과 같은 모양으로 마감을 보여 주도록 (명세 3장).

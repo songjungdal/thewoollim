@@ -870,22 +870,29 @@ export default function MyPage() {
                       // 마감된 파티가 담겨 있으면 결제 버튼을 막고 빼도록 안내 (docs/specs/party-recruit-close-cancel.md 3장)
                       const anyClosed      = cartParties.some(p => lineClosed(p).closed);
                       const selectedClosed = selectedParties.some(p => lineClosed(p).closed);
+                      const allClosed      = cartParties.every(p => lineClosed(p).closed);
                       const disabledCls = "flex items-center justify-center gap-2 w-full bg-gray-200 text-gray-500 rounded-xl font-black text-center cursor-not-allowed";
                       return (
                         <>
-                          {anyClosed && (
-                            <p role="alert" className="mb-3 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-danger break-keep" data-testid="cart-closed-notice">
-                              <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
-                              마감된 파티를 장바구니에서 빼주세요.
-                            </p>
-                          )}
-                          {/* Primary: Pay all */}
+                          {/* 마감·취소된 파티가 있으면 전체 결제 버튼 대신 안내 + [다른 날짜 보기] (docs/specs/homepage-improvement-2026-12.md PR 5) */}
                           {anyClosed ? (
-                            <span aria-disabled="true" className={`${disabledCls} py-4 text-base md:text-lg mb-3`} data-testid="cart-pay-all">
-                              <CreditCard size={20} />
-                              전체 결제하기 ({cartTotalQty}건) · ₩{cartTotal.toLocaleString()}
-                            </span>
+                            <div className="mb-3">
+                              <p role="alert" className="mb-3 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-danger break-keep" data-testid="cart-closed-notice">
+                                <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
+                                {allClosed
+                                  ? "담아 둔 파티의 모집이 끝나 결제할 수 없어요."
+                                  : "모집이 끝난 파티가 있어요. 그 파티를 장바구니에서 빼면 나머지를 결제할 수 있어요."}
+                              </p>
+                              <Link
+                                href="/#apply"
+                                className="flex items-center justify-center w-full bg-brand-black text-white py-4 rounded-xl font-black text-base md:text-lg no-underline hover:bg-brand-point hover:text-black transition-all"
+                                data-testid="cart-other-dates"
+                              >
+                                다른 날짜 보기
+                              </Link>
+                            </div>
                           ) : (
+                          /* Primary: Pay all */
                           <Link
                             href={`/checkout/?ids=${allIds}`}
                             className="flex items-center justify-center gap-2 w-full bg-brand-black text-white py-4 rounded-xl font-black text-base md:text-lg hover:bg-brand-point hover:text-black transition-all text-center mb-3"

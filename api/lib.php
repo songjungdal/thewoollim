@@ -428,6 +428,42 @@ function recruitClosedTitles(array $partyIds, array $partyMap, array $optionIdsI
     return $titles;
 }
 
+/**
+ * 장바구니에 지금 신청할 수 있는 회차가 하나라도 있는지 — 사진 승인 문자 문구를 고를 때 쓴다 (결제 가능 여부는 결제 서버가 다시 판단).
+ *  이미 신청한 파티, 모집 마감·취소, 고른 참가 항목이 없거나 바뀐 줄, 내 성별 정원이 찬 줄은 뺀다.
+ */
+function cartHasOpenParty(string $email, string $gender, int $now): bool {
+    $read = function (string $file): array {
+        $d = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        return is_array($d) ? $d : [];
+    };
+    $dir = dataDir();
+    $key = md5(normalizeEmail($email));
+    $cart = $read("$dir/cart_$key.json");
+    if (!$cart) return false;
+    $partyMap = [];
+    foreach ($read("$dir/parties.json") as $p) if (is_array($p) && isset($p['id'])) $partyMap[(string)$p['id']] = $p;
+    $booked = [];
+    foreach ($read("$dir/bookings_$key.json") as $b) {
+        if (is_array($b) && (string)($b['status'] ?? '') !== 'cancelled') $booked[(string)($b['partyId'] ?? '')] = true;
+    }
+    $genderKey = $gender === '남성' ? 'male' : 'female';
+    $counts = readConfirmedCounts();
+    foreach ($cart as $line) {
+        $pid = is_array($line) ? (string)($line['partyId'] ?? '') : '';
+        if (!isset($partyMap[$pid]) || isset($booked[$pid])) continue;
+        $party = $partyMap[$pid];
+        $oid = (string)($line['optionId'] ?? '');
+        if (partyRecruitClosedFor($party, $oid, $now)) continue;
+        if (partyHasOptions($party)) {
+            $option = partyOptionById($party, $oid);
+            if ($option === null || optionSessionsOverStock($party, $option, (array)($counts[$pid] ?? []), $genderKey)) continue;
+        } elseif (partiesOverStock([$pid], $partyMap, $genderKey)) continue;
+        return true;
+    }
+    return false;
+}
+
 /** 모집 마감 거절 응답 (명세 4장) — 409 { ok:false, code:"RECRUIT_CLOSED", error } */
 function failRecruitClosed(array $titles): void {
     jsonFail('모집이 마감된 파티가 있습니다: ' . implode(', ', array_unique($titles)), 409, ['code' => 'RECRUIT_CLOSED']);
