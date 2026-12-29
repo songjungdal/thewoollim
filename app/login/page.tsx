@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, Phone, CheckCircle, ArrowLeft, ShieldCheck, X, KeyRound, UserSearch, ChevronDown, ChevronUp } from "lucide-react";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
 import { track, partyParamFrom } from "../lib/analytics";
+import { registerTabPath, rememberIdentityRequest, forgetIdentityRequest, takeIdentityReturn } from "../lib/identityRedirect";
 
 import { Suspense } from "react";
 
@@ -20,11 +21,15 @@ declare global {
         storeId: string;
         channelKey: string;
         identityVerificationId: string;
+        /** 창 여는 방식 — 어느 쪽을 쓸지는 SDK 가 기기를 보고 정한다 */
+        windowType?: { pc?: "IFRAME" | "POPUP"; mobile?: "IFRAME" | "POPUP" | "REDIRECTION" };
+        /** 화면 이동 방식일 때 인증을 마치고 돌아올 주소 */
+        redirectUrl?: string;
       }) => Promise<{
         identityVerificationId?: string;
         code?: string;
         message?: string;
-      }>;
+      } | undefined>;
     };
   }
 }
@@ -32,13 +37,21 @@ declare global {
 const PORTONE_STORE_ID    = process.env.NEXT_PUBLIC_PORTONE_STORE_ID || "";
 const PORTONE_CHANNEL_KEY = process.env.NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY || "";
 
+/** 안내가 화면 밖(고정 헤더 뒤 등)에 뜨지 않게 처음 나타날 때 보이는 곳으로 옮긴다 */
+const scrollToNotice = (el: HTMLElement | null) => { el?.scrollIntoView({ block: "center", behavior: "smooth" }); };
+const IDENTITY_STOPPED = "본인인증이 끝나지 않았어요.";
+
 function LoginContent() {
-  const [activeTab, setActiveTab] = useState<"login" | "register">("login");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  // ?tab=register — 회원가입 탭으로 바로 연다 (본인인증 화면에서 돌아올 때)
+  const [activeTab, setActiveTab] = useState<"login" | "register">(() => searchParams.get("tab") === "register" ? "register" : "login");
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   // 다날 본인인증(PortOne V2) — 이름/성별/생년월일은 인증 결과에서만 채움
   const [isIdentityVerifying, setIsIdentityVerifying] = useState(false);
   const [isIdentityVerified,  setIsIdentityVerified]  = useState(false);
+  const [identityError,       setIdentityError]       = useState("");   // 취소·실패 이유 — [다시 인증하기]와 함께 보여준다
   const [verifiedName,        setVerifiedName]        = useState("");
   // 본인인증 결과에 휴대폰 번호가 오면(다날 추가 계약 시) 연락처를 그 번호로 채우고 잠근다.
   const [isPhoneVerified,     setIsPhoneVerified]     = useState(false);
@@ -60,8 +73,6 @@ function LoginContent() {
   const [findIdResult, setFindIdResult] = useState<string | null>(null);
   const [findPwResult, setFindPwResult] = useState<string | null>(null);
   const [findPwOk, setFindPwOk] = useState(false);
-  const router = useRouter();
-  const searchParams = useSearchParams();
   // 사용자 정책: 로그인 성공 시 메인 페이지로 이동.
   // (이전엔 ?redirect= 쿼리에 따라 마이페이지/결제로 다시 보냈으나, 단순 일관성 우선)
   // 예외: 멤버십 가입 화면(/membership/…)·사진 심사 화면(/verification/)·회원정보 수정 화면(/mypage/account/)에서 온 경우만 그 화면으로 돌려보낸다 — 사이트 안 경로만 허용.
@@ -134,45 +145,19 @@ function LoginContent() {
     return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
   };
 
-  // 다날 본인인증 — PortOne V2 SDK 팝업 호출 → identityVerificationId 를
-  // 백엔드로 전달해 서버측에서 결과 조회 + 성인 검증 (클라이언트 값은 신뢰하지 않음)
-  const handleDanalVerification = async () => {
-    if (isIdentityVerifying || isIdentityVerified) return;
-    if (!window.PortOne) {
-      alert("본인인증 모듈을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.");
-      return;
-    }
-    if (!PORTONE_STORE_ID || !PORTONE_CHANNEL_KEY) {
-      alert("본인인증 설정 오류입니다. 관리자에게 문의해주세요.");
-      return;
-    }
-    setIsIdentityVerifying(true);
-    const party = partyParamFrom(redirectParam);   // 방문자 측정용 회차 번호 (개인정보·인증 번호는 보내지 않음)
-    track("identity_start", party);
+  // 인증 번호를 서버로 보내 결과 조회 + 성인 검증 (클라이언트 값·주소의 값은 신뢰하지 않음)
+  const confirmIdentity = async (identityVerificationId: string, redirect: string) => {
+    const party = partyParamFrom(redirect);   // 방문자 측정용 회차 번호 (개인정보·인증 번호는 보내지 않음)
     try {
-      const identityVerificationId = `wlim_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      const response = await window.PortOne.requestIdentityVerification({
-        storeId:    PORTONE_STORE_ID,
-        channelKey: PORTONE_CHANNEL_KEY,
-        identityVerificationId,
-      });
-      if (response.code != null) {
-        // 사용자 취소 등 — code 존재 시 실패로 간주, message 있으면만 안내
-        track("identity_fail", { ...party, reason: "window" });
-        if (response.message) alert(response.message);
-        return;
-      }
       const res = await fetch("/api/auth/verify-identity.php", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          identityVerificationId: response.identityVerificationId || identityVerificationId,
-        }),
+        body: JSON.stringify({ identityVerificationId }),
       });
       const data = await res.json();
       if (!data?.ok) {
         track("identity_fail", { ...party, reason: "server" });
-        alert(data?.error || "본인인증에 실패했습니다.");
+        setIdentityError(data?.error || "본인인증에 실패했습니다.");
         return;
       }
       setVerifiedName(data.name || "");
@@ -182,15 +167,88 @@ function LoginContent() {
         setRegisterPhone(formatPhone(verifiedPhone));
         setIsPhoneVerified(true);
       }
+      setIdentityError("");
       setIsIdentityVerified(true);
       track("identity_success", party);
     } catch {
       track("identity_fail", { ...party, reason: "error" });
-      alert("본인인증 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+      setIdentityError("본인인증 결과를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
     } finally {
       setIsIdentityVerifying(false);
     }
   };
+
+  // 다날 본인인증 — PC 는 팝업, 휴대폰은 이 화면이 인증 화면으로 이동했다가 돌아온다(아래 useEffect 에서 이어서 처리)
+  const handleDanalVerification = async () => {
+    if (isIdentityVerifying || isIdentityVerified) return;
+    setIdentityError("");
+    if (!window.PortOne) {
+      setIdentityError("본인인증 모듈을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.");
+      return;
+    }
+    if (!PORTONE_STORE_ID || !PORTONE_CHANNEL_KEY) {
+      setIdentityError("본인인증 설정 오류입니다. 관리자에게 문의해주세요.");
+      return;
+    }
+    setIsIdentityVerifying(true);
+    const party = partyParamFrom(redirectParam);
+    track("identity_start", party);
+    try {
+      const identityVerificationId = `wlim_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      const registerPath = registerTabPath(redirectParam);
+      rememberIdentityRequest(identityVerificationId);
+      // 인증 화면에서 뒤로가기를 눌러도 회원가입 탭으로 돌아오게
+      window.history.replaceState(null, "", registerPath);
+      const response = await window.PortOne.requestIdentityVerification({
+        storeId:    PORTONE_STORE_ID,
+        channelKey: PORTONE_CHANNEL_KEY,
+        identityVerificationId,
+        windowType:  { pc: "POPUP", mobile: "REDIRECTION" },
+        redirectUrl: window.location.origin + registerPath,
+      });
+      if (!response) return;   // 화면 이동 중 — 결과는 돌아온 주소에서 처리한다
+      forgetIdentityRequest();
+      if (response.code != null) {
+        // 사용자 취소 등 — code 존재 시 실패로 간주
+        track("identity_fail", { ...party, reason: "window" });
+        setIdentityError(response.message || IDENTITY_STOPPED);
+        setIsIdentityVerifying(false);
+        return;
+      }
+      await confirmIdentity(response.identityVerificationId || identityVerificationId, redirectParam);
+    } catch (err) {
+      forgetIdentityRequest();
+      const popupBlocked = err instanceof Error && err.message.includes("팝업 차단");
+      track("identity_fail", { ...party, reason: popupBlocked ? "popup_blocked" : "error" });
+      setIdentityError(popupBlocked
+        ? "브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요."
+        : "본인인증 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+      setIsIdentityVerifying(false);
+    }
+  };
+
+  // 휴대폰: 인증 화면에서 돌아왔으면 이어서 처리한다 (한 번만 — 새로고침하면 다시 처리하지 않는다)
+  useEffect(() => {
+    const back = takeIdentityReturn();
+    if (back) {
+      const party = partyParamFrom(back.redirect);
+      if (back.type === "verify") {
+        setIsIdentityVerifying(true);
+        void confirmIdentity(back.id, back.redirect);
+      } else if (back.type === "failed") {
+        track("identity_fail", { ...party, reason: "window" });
+        setIdentityError(back.message || IDENTITY_STOPPED);
+      } else {
+        track("identity_fail", { ...party, reason: "mismatch" });
+        setIdentityError("본인인증 정보를 확인하지 못했어요. 다시 인증해 주세요.");
+      }
+    }
+    // 인증 화면에서 뒤로가기로 돌아오면 브라우저가 떠날 때 모습("진행 중")을 그대로 되살린다 → 다시 누를 수 있게 푼다
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) setIsIdentityVerifying(false); };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 열렸을 때 한 번만
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -415,6 +473,11 @@ function LoginContent() {
                     <form className="space-y-6" onSubmit={handleRegister}>
                       <div>
                         <label className={labelClass}>본인인증</label>
+                        {identityError && !isIdentityVerified && (
+                          <p key={identityError} ref={scrollToNotice} role="alert" className="mb-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 leading-relaxed break-keep">
+                            {identityError}
+                          </p>
+                        )}
                         {!isIdentityVerified ? (
                           <button
                             type="button"
@@ -423,7 +486,7 @@ function LoginContent() {
                             className="w-full min-h-[52px] px-4 py-3.5 bg-brand-black text-white rounded-xl font-bold text-sm md:text-base flex items-center justify-center gap-2 hover:bg-brand-point hover:text-black transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
                           >
                             <ShieldCheck size={18} className="flex-shrink-0" />
-                            {isIdentityVerifying ? "본인인증 진행 중..." : "만 19세 이상 본인인증"}
+                            {isIdentityVerifying ? "본인인증 진행 중..." : identityError ? "다시 인증하기" : "만 19세 이상 본인인증"}
                           </button>
                         ) : (
                           <div className="flex items-center gap-2 bg-brand-point/10 border border-brand-point/30 rounded-xl px-4 py-3.5 min-h-[52px] text-brand-point-ink font-bold text-sm md:text-base break-keep">
@@ -491,6 +554,14 @@ function LoginContent() {
                         )}
                       </div>
 
+                      {/* 본인인증이 가입의 첫 단계 — 휴대폰은 인증하러 화면을 떠났다 오므로, 미리 적은 값이 사라지지 않게 인증 뒤에 연다 */}
+                      {!isIdentityVerified && (
+                        <p className="text-sm text-gray-500 font-medium leading-relaxed break-keep text-center">
+                          본인인증을 마치면 이메일과 비밀번호를 입력할 수 있어요.
+                        </p>
+                      )}
+
+                      {isIdentityVerified && (<>
                       <div>
                         <label className={labelClass}>이메일 주소 (ID)</label>
                         <div className="relative">
@@ -626,6 +697,7 @@ function LoginContent() {
                       >
                         {registering ? "가입 중..." : "가입 완료하기"}
                       </button>
+                      </>)}
                     </form>
                   </motion.div>
                 )}
