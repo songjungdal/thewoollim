@@ -4,7 +4,8 @@
  *  - 측정 ID 는 빌드 환경 변수 NEXT_PUBLIC_GA_ID (운영 빌드 .github/workflows/deploy.yml 에만 있음).
  *    값이 없으면 아무것도 불러오지 않고 모든 함수가 아무 일도 하지 않는다 → 개발 화면 방문이 섞이지 않는다.
  *  - 관리자 화면·결제 링크(/pay)에서는 불러오지 않는다. 다른 화면에서 이미 불러왔다면 그 화면에 있는 동안 전송을 끈다.
- *  - 보내는 주소는 "사이트 주소 + 경로"뿐이다. ? 뒤 값(redirect, 인증 결과, 주문 정보 등)과 # 뒤 값은 떼고 보낸다.
+ *  - 보내는 주소는 "사이트 주소 + 경로"뿐이다. ? 뒤 값(redirect, 인증 결과, 주문 정보, fbclid 등)과 # 뒤 값은 떼고 보낸다.
+ *    예외는 광고 꼬리표 utm_* 하나 — 처음 들어온 화면의 조회에만 붙인다 (2026-12-29 사용자 결정).
  *  - 이름·전화번호·이메일·생년월일·인증 번호는 절대 params 에 넣지 않는다.
  *  - 측정이 막히거나 실패해도 신청·결제에 영향이 없도록 모든 함수는 예외를 밖으로 던지지 않는다.
  *
@@ -62,6 +63,22 @@ function cleanUrl(url: string): string {
   } catch {
     return "";
   }
+}
+
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_id", "utm_term", "utm_content"];
+/** 이메일·휴대폰 번호처럼 보이는 값 — 광고 주소에 잘못 들어가도 보내지 않는다 */
+const looksPersonal = (v: string) => /@/.test(v) || /^\+?(82)?0?1[016789]\d{7,8}$/.test(v.replace(/[\s().-]/g, ""));
+
+/** 처음 들어온 주소의 광고 꼬리표만 "?utm_source=…" 로 다시 만든다. 없으면 "" */
+function landingUtm(): string {
+  const from = new URLSearchParams(window.location.search);
+  const out = new URLSearchParams();
+  for (const k of UTM_KEYS) {
+    const v = (from.get(k) ?? "").trim().slice(0, 100);
+    if (v && !looksPersonal(v)) out.set(k, v);
+  }
+  const q = out.toString();
+  return q ? `?${q}` : "";
 }
 
 /** 처음 들어온 화면의 이전 주소. 결제창·본인인증에서 돌아온 화면은 "어디서 왔는지"가 결제사로 바뀌지 않게 비운다 */
@@ -127,11 +144,12 @@ export function trackPageView(pathname: string) {
     const page = window.location.origin + pathname;
     if (page === lastPage) return;
     const referrer = lastPage || (state === "idle" ? landingReferrer(pathname) : "");
+    const pageUrl = state === "idle" ? page + landingUtm() : page;
     lastPage = page;
     load();
     send(() => {
-      gtag("set", { page_location: page, page_referrer: referrer });
-      gtag("event", "page_view", { page_location: page, page_referrer: referrer, page_title: document.title, instagram_app: inInstagram() });
+      gtag("set", { page_location: pageUrl, page_referrer: referrer });
+      gtag("event", "page_view", { page_location: pageUrl, page_referrer: referrer, page_title: document.title, instagram_app: inInstagram() });
     });
   } catch { /* 측정 실패는 무시 */ }
 }
