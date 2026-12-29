@@ -1,10 +1,13 @@
 <?php
 /**
  * 관리자 [파티 취소] — 신청자 전원 전액 환불 (docs/specs/party-recruit-close-cancel.md 6장).
- *  api/admin/parties.php 의 cancel_preview · cancel_party · cancel_retry · manual_refund_done 이 쓴다.
+ *  api/admin/parties.php 의 cancel_preview · cancel_party · cancel_retry · toss_manual · manual_refund_done 이 쓴다.
  *
  * 대상 예약: 이 파티의 예약 중 취소(cancelled)·환불완료(refund_completed)가 아닌 것 — 모임종료(completed)·취소요청(cancel_requested) 포함
  *   - 카드·간편결제 : 남은 결제 금액 전액 토스 취소 (관리자 [100%환불]과 같은 bookingTossCancel) → cancelled
+ *     · 토스 직접 환불(docs/specs/party-cancel-toss-manual-refund.md): 토스 취소를 부르지 않고 cancelled
+ *       + manualRefund { method: "toss", amount, status: "pending", paymentKeyTail, tossOrderId } — 관리자가 토스 상점관리자에서 환불.
+ *       refundAmount 는 [토스 환불 완료] 때 늘린다
  *   - 무통장 입금 완료(vbankPaidAt 있음): cancelled + manualRefund { amount, status: "pending" } — 관리자가 직접 송금
  *   - 무통장 입금 대기 : cancelled (받은 돈이 없으므로 환불 없음)
  *   공통: cancelReason "party_cancelled", 결제 인원·참가확정 인원·쿠폰 사용 이력은 관리자 [취소]와 같은 bookingReleaseAfterCancel
@@ -20,6 +23,23 @@ require_once __DIR__ . '/_party_cancel_sms.php';
 require_once __DIR__ . '/../notify/_telegram.php';
 
 const PARTY_CANCEL_REASON_MAX = 50;
+
+/**
+ * 파티 취소·직접 환불 처리를 한 번에 하나만 돌린다 — 두 관리자가 동시에 누르거나 두 번 눌러도 중복 환불·중복 문자가 없게.
+ * 5초 안에 차례가 오지 않으면 false (다른 처리가 진행 중). 잠금은 요청이 끝나면 저절로 풀린다.
+ */
+function partyCancelLock(): bool {
+    static $fp = null;
+    if ($fp) return true;
+    $h = @fopen(dataDir() . '/_party_cancel.lock', 'c');
+    if (!$h) return false;
+    for ($i = 0; $i < 50; $i++) {
+        if (flock($h, LOCK_EX | LOCK_NB)) { $fp = $h; return true; }
+        usleep(100000);
+    }
+    fclose($h);
+    return false;
+}
 
 function partyCancelFindParty(string $partyId): ?array {
     foreach ((array)json_decode((string)@file_get_contents(dataDir() . '/parties.json'), true) as $p) {
@@ -95,6 +115,20 @@ function partyCancelAmount(array $b, string $kind): int {
     return max(0, (int)($b['total'] ?? 0) - max(0, (int)($b['refundAmount'] ?? 0)));
 }
 
+/** 직접 환불 방식 — 'toss'(토스 상점관리자) | 'vbank'(계좌 송금). method 가 없는 예전 기록은 무통장 */
+function manualRefundMethod(array $b): string {
+    return (string)($b['manualRefund']['method'] ?? '') === 'toss' ? 'toss' : 'vbank';
+}
+
+/** "토스 직접 환불" 기록 — 관리자가 토스 상점관리자에서 결제를 찾을 수 있게 주문번호와 결제 키 끝 6자리를 남긴다 */
+function tossManualRefundRecord(array $b, int $amount, string $now): array {
+    return [
+        'method' => 'toss', 'amount' => $amount, 'status' => 'pending', 'createdAt' => $now,
+        'paymentKeyTail' => substr((string)($b['paymentId'] ?? ''), -6),
+        'tossOrderId' => (string)($b['tossOrderId'] ?? ''),
+    ];
+}
+
 /** 미리보기 (명세 6-1) — 서버가 계산한 결제 수단별 건수·금액, 남은 처리 목록, 무통장 송금 목록 */
 function partyCancelPreview(array $party): array {
     $partyId = (string)$party['id'];
@@ -114,6 +148,8 @@ function partyCancelPreview(array $party): array {
                 'email' => $email, 'name' => $info['name'], 'phone' => $info['phone'], 'bookingId' => (string)($b['id'] ?? ''),
                 'amount' => (int)($mr['amount'] ?? 0), 'status' => (string)($mr['status'] ?? 'pending') === 'done' ? 'done' : 'pending',
                 'doneAt' => (string)($mr['doneAt'] ?? ''), 'doneBy' => (string)($mr['doneBy'] ?? ''),
+                'method' => manualRefundMethod($b), 'tossOrderId' => (string)($mr['tossOrderId'] ?? ''),
+                'paidAt' => (string)($b['createdAt'] ?? ''),
             ];
         }
         $kind = partyCancelKind($b);
@@ -146,26 +182,35 @@ function partyCancelPreview(array $party): array {
 
 /**
  * 대상 예약을 하나씩 처리 (명세 6-2 2~5번). 반환 ['results' => [...], 'summary' => [...]]
- *   results: [ { email, name, bookingId, kind, amount, ok, error } ]
+ *   results: [ { email, name, bookingId, kind, amount, ok, error, tossManual } ]
+ * $tossManual: 카드 예약을 토스 취소 없이 "토스 직접 환불"로 남긴다
+ * $cardOnly  : 카드 예약만 처리 (실패 건 전환 — 무통장 예약은 건드리지 않는다)
+ * $only      : [이메일, 예약 번호] — 이 예약 하나만
  */
-function partyCancelProcess(array $party): array {
+function partyCancelProcess(array $party, bool $tossManual = false, bool $cardOnly = false, ?array $only = null): array {
     $partyId = (string)$party['id'];
     $reason  = (string)($party['cancelReason'] ?? '주최측 사정');
     $sendSms = !empty($party['cancelSms']);
     $users = partyCancelUsers();
     $results = [];
-    $summary = ['card' => 0, 'cardAmount' => 0, 'vbankPaid' => 0, 'vbankPaidAmount' => 0, 'vbankPending' => 0, 'failed' => 0];
+    $summary = ['card' => 0, 'cardAmount' => 0, 'vbankPaid' => 0, 'vbankPaidAmount' => 0, 'vbankPending' => 0, 'failed' => 0,
+        'tossManual' => 0, 'tossManualAmount' => 0];
 
     foreach (partyCancelBookings($partyId, $users) as [$email, $snap]) {
         $kind = partyCancelKind($snap);
         if ($kind === null) continue;   // 이미 처리된(취소·환불완료) 예약은 건너뜀
         $bid = (string)($snap['id'] ?? '');
+        if ($cardOnly && $kind !== 'card') continue;
+        if ($only !== null && ($email !== $only[0] || $bid !== $only[1])) continue;
         $name = $users['byEmail'][$email]['name'] ?? '';
         $amount = partyCancelAmount($snap, $kind);
-        $row = ['email' => $email, 'name' => $name, 'bookingId' => $bid, 'kind' => $kind, 'amount' => $amount, 'ok' => false, 'error' => ''];
+        $row = ['email' => $email, 'name' => $name, 'bookingId' => $bid, 'kind' => $kind, 'amount' => $amount, 'ok' => false, 'error' => '', 'tossManual' => false];
+        // 돌려줄 금액이 있는 카드 예약만 직접 환불 대상 (쿠폰으로 0원 결제한 예약은 환불할 것이 없다)
+        $manual = $tossManual && $kind === 'card' && $amount > 0;
+        $row['tossManual'] = $manual;
 
         // 카드 — 토스 전액 취소 (관리자 [100%환불]과 같은 처리). 실패하면 예약은 그대로 두고 다음 예약으로
-        if ($kind === 'card' && $amount > 0) {
+        if ($kind === 'card' && $amount > 0 && !$manual) {
             $paymentKey = (string)($snap['paymentId'] ?? '');
             if ($paymentKey === '') {
                 $row['error'] = '결제 키(paymentId)가 없어 카드 취소를 진행할 수 없습니다.';
@@ -202,7 +247,8 @@ function partyCancelProcess(array $party): array {
         $list[$idx]['cancelledAt']  = $now;
         $list[$idx]['cancelledBy']  = 'admin';
         $list[$idx]['cancelReason'] = 'party_cancelled';
-        if ($kind === 'card') $list[$idx]['refundAmount'] = (int)($before['refundAmount'] ?? 0) + $amount;
+        if ($manual) $list[$idx]['manualRefund'] = tossManualRefundRecord($before, $amount, $now);   // 실제 환불 전 — refundAmount 는 완료 때
+        elseif ($kind === 'card') $list[$idx]['refundAmount'] = (int)($before['refundAmount'] ?? 0) + $amount;
         if ($kind === 'vbank_paid') $list[$idx]['manualRefund'] = ['amount' => $amount, 'status' => 'pending', 'createdAt' => $now];
         saveBookings($email, $list);
 
@@ -210,34 +256,38 @@ function partyCancelProcess(array $party): array {
         bookingReleaseAfterCancel($email, $before);
 
         @file_put_contents(dataDir() . '/_admin_cancellations.log', sprintf(
-            "[%s] PARTY_CANCELLED email=%s bid=%s partyId=%s kind=%s amount=%d\n",
-            date('c'), $email, $bid, $partyId, $kind, $amount
+            "[%s] %s email=%s bid=%s partyId=%s kind=%s amount=%d\n",
+            date('c'), $manual ? 'PARTY_CANCELLED_TOSS_MANUAL' : 'PARTY_CANCELLED', $email, $bid, $partyId, $kind, $amount
         ), FILE_APPEND);
 
-        if ($sendSms) notifyPartyCancelSms($email, $party, $kind, $amount, $reason);
+        if ($sendSms) notifyPartyCancelSms($email, $party, $manual ? 'card_manual' : $kind, $amount, $reason);
 
         $row['ok'] = true;
         $results[] = $row;
-        if ($kind === 'card') { $summary['card']++; $summary['cardAmount'] += $amount; }
+        if ($manual) { $summary['tossManual']++; $summary['tossManualAmount'] += $amount; }
+        elseif ($kind === 'card') { $summary['card']++; $summary['cardAmount'] += $amount; }
         elseif ($kind === 'vbank_paid') { $summary['vbankPaid']++; $summary['vbankPaidAmount'] += $amount; }
         else $summary['vbankPending']++;
     }
     return ['results' => $results, 'summary' => $summary];
 }
 
-/** 무통장 환불 [송금 완료] — 성공이면 ['booking' => 갱신된 예약, 'amount' => int], 실패면 오류 문구 */
+/** 직접 환불 완료 — 무통장 [송금 완료]·토스 [토스 환불 완료]. 토스 건은 이때 refundAmount 를 늘린다. 성공이면 ['booking' => 갱신된 예약, 'amount' => int], 실패면 오류 문구 */
 function partyCancelMarkManualRefundDone(string $partyId, string $email, string $bid, string $adminId) {
     if ($email === '' || $bid === '') return '예약 정보가 필요합니다.';
     $list = loadBookings($email);
     foreach ($list as $i => $b) {
         if (!is_array($b) || (string)($b['id'] ?? '') !== $bid) continue;
         if ((string)($b['partyId'] ?? '') !== $partyId || (string)($b['cancelReason'] ?? '') !== 'party_cancelled' || !is_array($b['manualRefund'] ?? null)) {
-            return '파티 취소로 생긴 무통장 환불 예약이 아닙니다.';
+            return '파티 취소로 생긴 직접 환불 예약이 아닙니다.';
         }
-        if ((string)($b['manualRefund']['status'] ?? '') === 'done') return '이미 송금 완료로 표시된 예약입니다.';
+        if ((string)($b['manualRefund']['status'] ?? '') === 'done') return manualRefundMethod($b) === 'toss' ? '이미 토스 환불 완료로 표시된 예약입니다.' : '이미 송금 완료로 표시된 예약입니다.';
         $list[$i]['manualRefund']['status'] = 'done';
         $list[$i]['manualRefund']['doneAt'] = date('c');
         $list[$i]['manualRefund']['doneBy'] = $adminId;
+        if (manualRefundMethod($b) === 'toss') {
+            $list[$i]['refundAmount'] = (int)($b['refundAmount'] ?? 0) + (int)($b['manualRefund']['amount'] ?? 0);
+        }
         $list[$i]['updatedAt'] = date('c');
         saveBookings($email, $list);
         return ['booking' => $list[$i], 'amount' => (int)($b['manualRefund']['amount'] ?? 0)];
@@ -246,12 +296,12 @@ function partyCancelMarkManualRefundDone(string $partyId, string $email, string 
 }
 
 /** 텔레그램 (명세 6-2 6번) — 설정이 켜져 있을 때만(telegramSend 가 판단). 회원 이름·연락처는 넣지 않는다 */
-function partyCancelNotifyTelegram(array $party, array $result, string $adminId, bool $retry): void {
+function partyCancelNotifyTelegram(array $party, array $result, string $adminId, string $note = ''): void {
     try {
         $s = $result['summary'];
         telegramSend(implode("\n", [
-            '[어울림] 파티 취소' . ($retry ? '(남은 환불 다시 시도)' : '') . ' · ' . (string)($party['title'] ?? ''),
-            '· 카드 환불 ' . $s['card'] . '건 / 무통장 송금 필요 ' . $s['vbankPaid'] . '건 / 실패 ' . $s['failed'] . '건',
+            '[어울림] 파티 취소' . ($note !== '' ? "({$note})" : '') . ' · ' . (string)($party['title'] ?? ''),
+            '· 카드 환불 ' . $s['card'] . '건 / ' . ($s['tossManual'] > 0 ? '토스 직접 환불 필요 ' . $s['tossManual'] . '건 / ' : '') . '무통장 송금 필요 ' . $s['vbankPaid'] . '건 / 실패 ' . $s['failed'] . '건',
             '· 처리: ' . $adminId,
         ]));
     } catch (Throwable $e) {
@@ -265,11 +315,12 @@ function partyCancelLogDetail(array $result): array {
     $kindLabel = ['card' => '카드', 'vbank_paid' => '무통장(입금 완료)', 'vbank_pending' => '무통장(입금 대기)'];
     $lines = [];
     foreach ($result['results'] as $r) {
-        $lines[] = '#' . $r['bookingId'] . ' ' . ($kindLabel[$r['kind']] ?? $r['kind']) . ' ' . number_format((int)$r['amount']) . '원 '
+        $lines[] = '#' . $r['bookingId'] . ' ' . ($kindLabel[$r['kind']] ?? $r['kind']) . (!empty($r['tossManual']) ? '(토스 직접 환불)' : '') . ' ' . number_format((int)$r['amount']) . '원 '
             . ($r['ok'] ? '처리됨' : '실패(' . $r['error'] . ')');
     }
     return [
         '카드 환불' => $s['card'] . '건 · ' . number_format($s['cardAmount']) . '원',
+        '토스 직접 환불 필요' => $s['tossManual'] . '건 · ' . number_format($s['tossManualAmount']) . '원',
         '무통장 송금 필요' => $s['vbankPaid'] . '건 · ' . number_format($s['vbankPaidAmount']) . '원',
         '무통장 입금 대기 취소' => $s['vbankPending'] . '건',
         '실패' => $s['failed'] . '건',

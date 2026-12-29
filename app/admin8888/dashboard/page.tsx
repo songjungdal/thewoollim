@@ -1391,7 +1391,7 @@ export default function AdminDashboard() {
   };
 
   const cancelBooking = async (email: string, bookingId: string) => {
-    if (!confirm("이 예약을 취소 처리하시겠습니까?\n\n해당 회원은 명단에서 [취소 완료]로 표시되며,\n참가확정된 예약이면 파티의 성별 인원수가 즉시 -1 차감됩니다.")) return;
+    if (!confirm("이 예약을 취소 처리하시겠습니까?\n\n해당 회원은 명단에서 [취소 완료]로 표시되며,\n참가확정된 예약이면 파티의 성별 인원수가 즉시 -1 차감됩니다.\n\n파티가 취소된 경우에는 [파티 취소]를 이용하세요. [취소]는 카드 환불을 하지 않고 일반 취소 안내 문자를 보냅니다.")) return;
     const res = await fetch("/api/admin/bookings.php", {
       method: "POST", credentials: "include",
       headers: { "Content-Type": "application/json" },
