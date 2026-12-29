@@ -7,6 +7,10 @@ import { User, Phone, Cake, Heart } from "lucide-react";
 import Image from "next/image";
 import { useAuth, isCoreProfileComplete } from "../context/AuthContext";
 import { snoozeOnboarding } from "../lib/onboardingSnooze";
+import { goToReturnPath, safeReturnPath, withRedirect } from "../lib/verification";
+
+/** ?redirect= — 이 화면에 오기 전에 보던 주소. 저장하면 그 화면으로 돌아간다 */
+const redirectParam = () => new URLSearchParams(window.location.search).get("redirect");
 
 const inputClass =
   "w-full pl-12 pr-4 py-4 rounded-xl border border-gray-100 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-brand-point focus:border-brand-point transition-all outline-none font-medium text-base";
@@ -35,7 +39,7 @@ export default function OnboardingPage() {
 
   // 미인증 → 로그인으로 보냄
   useEffect(() => {
-    if (mounted && !isLoggedIn) router.push("/login");
+    if (mounted && !isLoggedIn) router.push(withRedirect("/login/", redirectParam()));
   }, [mounted, isLoggedIn, router]);
 
   // 기존 가입 정보를 기본값으로 prefill (이름은 보통 SNS 가입 시 들어옴)
@@ -49,10 +53,10 @@ export default function OnboardingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
-  // 이미 onboarding이 완료된 사용자는 메인으로
+  // 이미 onboarding이 완료된 사용자는 보던 화면으로 (없으면 메인)
   useEffect(() => {
     if (mounted && isLoggedIn && isCoreProfileComplete(profile)) {
-      router.replace("/");
+      goToReturnPath(safeReturnPath(redirectParam()), p => router.replace(p));
     }
   }, [mounted, isLoggedIn, profile, router]);
 
@@ -81,7 +85,7 @@ export default function OnboardingPage() {
       const d = await res.json();
       if (!d?.ok) { alert(d?.error || "저장 실패"); return; }
       await refreshProfile();
-      router.replace("/");
+      goToReturnPath(safeReturnPath(redirectParam()), p => router.replace(p));
     } catch {
       alert("네트워크 오류로 저장에 실패했습니다.");
     } finally {

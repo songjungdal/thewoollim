@@ -10,6 +10,7 @@ import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
 import { track, partyParamFrom } from "../lib/analytics";
 import { registerTabPath, rememberIdentityRequest, forgetIdentityRequest, takeIdentityReturn } from "../lib/identityRedirect";
+import { goToReturnPath, safeReturnPath, withRedirect } from "../lib/verification";
 
 import { Suspense } from "react";
 
@@ -53,6 +54,7 @@ function LoginContent() {
   const [isIdentityVerified,  setIsIdentityVerified]  = useState(false);
   const [identityError,       setIdentityError]       = useState("");   // 취소·실패 이유 — [다시 인증하기]와 함께 보여준다
   const [verifiedName,        setVerifiedName]        = useState("");
+  const [verifiedBasic,       setVerifiedBasic]       = useState({ gender: "", birthDate: "" });   // 혼인여부 저장 요청에 함께 보낸다(서버는 빈 값만 채움)
   // 본인인증 결과에 휴대폰 번호가 오면(다날 추가 계약 시) 연락처를 그 번호로 채우고 잠근다.
   const [isPhoneVerified,     setIsPhoneVerified]     = useState(false);
   // Registration form fields
@@ -61,6 +63,7 @@ function LoginContent() {
   const [registerEmail, setRegisterEmail] = useState("");
   const [registerPassword, setRegisterPassword] = useState("");
   const [registerPasswordConfirm, setRegisterPasswordConfirm] = useState("");
+  const [maritalStatus, setMaritalStatus] = useState<"" | "싱글" | "돌싱">("");
   const [registering, setRegistering] = useState(false);
   const [registerConsent, setRegisterConsent] = useState(false);
   const [registerConsentExpanded, setRegisterConsentExpanded] = useState(false);
@@ -73,11 +76,10 @@ function LoginContent() {
   const [findIdResult, setFindIdResult] = useState<string | null>(null);
   const [findPwResult, setFindPwResult] = useState<string | null>(null);
   const [findPwOk, setFindPwOk] = useState(false);
-  // 사용자 정책: 로그인 성공 시 메인 페이지로 이동.
-  // (이전엔 ?redirect= 쿼리에 따라 마이페이지/결제로 다시 보냈으나, 단순 일관성 우선)
-  // 예외: 멤버십 가입 화면(/membership/…)·사진 심사 화면(/verification/)·회원정보 수정 화면(/mypage/account/)에서 온 경우만 그 화면으로 돌려보낸다 — 사이트 안 경로만 허용.
+  // 로그인·가입을 마치면 보던 화면(?redirect= — 고른 회차, 결제, 장바구니 등)으로 돌려보낸다.
+  // 허용하는 주소는 app/lib/verification.ts isSafeReturnPath 한 곳에서 정하고, 없거나 허용되지 않은 값이면 메인으로 간다.
   const redirectParam = searchParams.get("redirect") ?? "";
-  const redirectTo = /^\/membership\/[a-z/-]*$/.test(redirectParam) || redirectParam === "/verification/" || redirectParam === "/mypage/account/" ? redirectParam : "/";
+  const redirectTo = safeReturnPath(redirectParam);
   const { login } = useAuth();
 
   const handleFindId = async (e: React.FormEvent) => {
@@ -161,6 +163,7 @@ function LoginContent() {
         return;
       }
       setVerifiedName(data.name || "");
+      setVerifiedBasic({ gender: data.gender || "", birthDate: data.birthDate || "" });
       // 본인인증한 휴대폰 번호 — 있으면 연락처에 그대로 넣고 수정 못 하게 잠금
       const verifiedPhone = typeof data.phone === "string" ? data.phone.replace(/[^0-9]/g, "") : "";
       if (/^01\d{8,9}$/.test(verifiedPhone)) {
@@ -254,9 +257,30 @@ function LoginContent() {
     e.preventDefault();
     const success = await login(loginEmail, loginPassword);
     if (success) {
-      router.push(redirectTo);
+      goToReturnPath(redirectTo, p => router.push(p));
     } else {
       alert("이메일 또는 비밀번호가 올바르지 않습니다.");
+    }
+  };
+
+  const saveMaritalStatus = async (phoneDigits: string): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/onboarding.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: registerEmail.trim(),
+          name: verifiedName,
+          gender: verifiedBasic.gender,
+          birthDate: verifiedBasic.birthDate,
+          phone: formatPhone(phoneDigits),
+          maritalStatus,
+        }),
+      });
+      const d = await res.json();
+      return !!d?.ok;
+    } catch {
+      return false;
     }
   };
 
@@ -272,6 +296,7 @@ function LoginContent() {
     if (phoneDigits.length < 10 || phoneDigits.length > 11 || !phoneDigits.startsWith("01")) {
       missing.push("연락처 (010-0000-0000)");
     }
+    if (!maritalStatus)                  missing.push("혼인여부");
     if (!registerEmail.trim())           missing.push("이메일");
     if (registerPassword.length < 8)     missing.push("비밀번호 (8자 이상)");
     if (!registerPasswordConfirm)        missing.push("비밀번호 확인");
@@ -309,11 +334,12 @@ function LoginContent() {
       }
       if (data?.ok) {
         track("signup_complete", partyParamFrom(redirectParam));
+        // 가입으로 로그인 세션이 생겼으므로 이어서 혼인여부를 저장한다. 실패해도 가입은 유지하고 필수정보 화면에서 다시 받는다.
+        const saved = await saveMaritalStatus(phoneDigits);
         alert("어울림 가입을 환영합니다!");
-        // 서버가 세션 쿠키를 발급했으므로 메인 페이지로 이동.
-        // 메인 마운트 시 AuthContext가 /api/auth/me.php로 세션을 검증하고 자동 로그인 → 헤더가 '마이페이지'로 전환됨.
+        // 고른 회차 등 보던 화면으로(없으면 메인). 새 화면에서 AuthContext가 /api/auth/me.php로 세션을 검증하고 자동 로그인한다.
         // 풀 페이지 이동으로 쿠키 즉시 전송 보장.
-        window.location.href = "/";
+        window.location.href = saved ? redirectTo : withRedirect("/onboarding/", redirectParam);
       } else {
         alert(data?.error || `가입 처리 중 오류가 발생했습니다. (HTTP ${res.status})`);
       }
@@ -562,6 +588,28 @@ function LoginContent() {
                       )}
 
                       {isIdentityVerified && (<>
+                      <div>
+                        <span id="marital-label" className={labelClass}>혼인여부</span>
+                        <div role="radiogroup" aria-labelledby="marital-label" className="grid grid-cols-2 gap-2 md:gap-3">
+                          {(["싱글", "돌싱"] as const).map(m => (
+                            <button
+                              key={m}
+                              type="button"
+                              role="radio"
+                              aria-checked={maritalStatus === m}
+                              onClick={() => setMaritalStatus(m)}
+                              className={`py-3.5 rounded-xl font-bold text-sm md:text-base border transition-all ${
+                                maritalStatus === m
+                                  ? "bg-brand-black text-white border-brand-black shadow-md"
+                                  : "bg-gray-50 text-gray-500 border-gray-100 hover:border-gray-300"
+                              }`}
+                            >
+                              {m}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div>
                         <label className={labelClass}>이메일 주소 (ID)</label>
                         <div className="relative">

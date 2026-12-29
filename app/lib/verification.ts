@@ -68,9 +68,31 @@ export function verificationHref(from?: string): string {
   return from && isSafeReturnPath(from) ? `/verification/?from=${encodeURIComponent(from)}` : "/verification/";
 }
 
-/** 돌아갈 주소로 허용하는 모양 — 사이트 안 파티 상세·결제·마이페이지만 */
+/**
+ * 돌아갈 주소로 허용하는 모양 — 로그인·가입·온보딩·사진 심사가 모두 이 함수 하나로 검사한다.
+ * 사이트 안 파티 상세·결제·마이페이지(장바구니 자리 #cart, 회원정보 수정)·멤버십·사진 심사만. 외부 주소와 그 밖의 값은 모두 거절.
+ */
 export function isSafeReturnPath(p: string): boolean {
-  return /^\/(party\/[A-Za-z0-9_-]+\/|checkout\/\?(id|ids)=[A-Za-z0-9_,-]+|mypage\/)$/.test(p);
+  return /^\/(party\/[A-Za-z0-9_-]+\/|checkout\/\?(id|ids)=[A-Za-z0-9_,-]+|mypage\/(#cart|account\/)?|membership\/[a-z/-]*|verification\/)$/.test(p);
+}
+
+/** 허용된 주소면 그대로, 아니면 메인(/) */
+export function safeReturnPath(p: string | null | undefined): string {
+  return p && isSafeReturnPath(p) ? p : "/";
+}
+
+/**
+ * 돌아갈 주소로 이동. #cart 처럼 위치가 붙은 주소는 화면을 새로 연다 —
+ * 같은 주소로 처음 들어왔다가 로그인하고 돌아올 때 Next 라우터가 #cart 를 두 번 붙이기 때문(16.2.3 에서 확인).
+ */
+export function goToReturnPath(path: string, move: (p: string) => void) {
+  if (path.includes("#")) window.location.assign(path);
+  else move(path);
+}
+
+/** 돌아갈 주소를 붙인 화면 주소 — 허용되지 않은 값은 붙이지 않는다. 예: withRedirect("/onboarding/", "/party/9/") */
+export function withRedirect(base: string, to: string | null | undefined): string {
+  return to && isSafeReturnPath(to) ? `${base}?redirect=${encodeURIComponent(to)}` : base;
 }
 
 export const PHOTO_STATUS_LABEL: Record<PhotoStatus, string> = {

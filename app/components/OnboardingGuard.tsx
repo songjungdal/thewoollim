@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth, isCoreProfileComplete } from "../context/AuthContext";
 import { isOnboardingSnoozed, clearOnboardingSnooze } from "../lib/onboardingSnooze";
+import { withRedirect } from "../lib/verification";
 
 /**
  * 로그인했지만 필수 회원정보(이름/성별/생년월일/연락처/혼인여부)가
@@ -57,8 +58,9 @@ export default function OnboardingGuard() {
     // 사용자가 명시적으로 "나중에" 선택한 세션이면 redirect 보류
     if (isOnboardingSnoozed()) return;
 
-    // 미완 + 스누즈 X → 강제 이동
-    router.replace("/onboarding");
+    // 미완 + 스누즈 X → 강제 이동. 보던 주소를 함께 넘겨 저장한 뒤 돌아오게 한다
+    const { pathname: path, search, hash } = window.location;
+    router.replace(withRedirect("/onboarding/", path + search + hash));
   }, [mounted, isLoggedIn, profile, pathname, router]);
 
   return null;
