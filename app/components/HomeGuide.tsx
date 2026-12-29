@@ -50,10 +50,10 @@ export default function HomeGuide() {
             <h2 className="mt-12 text-[22px] font-black tracking-tight md:mt-16 md:text-[30px]">참가자 후기로 답해 드려요</h2>
             <div className="mt-5 grid gap-3 lg:grid-cols-3" data-testid="home-quotes">
               {quotes.map(h => (
-                <figure key={h.id} className="flex flex-col rounded-2xl bg-white p-5">
+                <figure key={h.id} className="flex flex-col rounded-2xl bg-brand-soft p-5">
                   <h3 className="text-[16px] font-black md:text-[17px]">{h.q}</h3>
                   <blockquote className="mt-2 flex-1 text-[15px] leading-relaxed text-gray-800 break-keep">“{h.excerpt}”</blockquote>
-                  <figcaption className="mt-3 text-[13px] text-gray-500">{h.who}{h.partial ? " · 후기 일부" : ""}</figcaption>
+                  <figcaption className="mt-3 text-[13px] text-gray-600">{h.who}{h.partial ? " · 후기 일부" : ""}</figcaption>
                 </figure>
               ))}
             </div>

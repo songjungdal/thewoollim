@@ -2,13 +2,19 @@
 @import "tailwindcss";
 
 @theme {
-  /* 브랜드 청록 — 배경·테두리·장식 전용 (흰 배경 위 글자로 쓰면 대비 부족) */
-  --color-brand-point: #40E0D0;
-  /* 글자용 진한 청록 — 흰/밝은 배경 위의 강조 글자·아이콘 */
-  --color-brand-point-ink: #00807A;
+  /* 사이트 색 (docs/specs/homepage-improvement-2026-12.md PR 10). 관리자 화면은 아래 .admin-colors 로 예전 색을 쓴다 */
+  /* 로고 색 — 배너·신청 가능한 날짜·장식 전용. 위에는 검은 글자만 (흰 배경 위 글자로 쓰면 대비 부족) */
+  --color-brand-point: #5EC6C2;
+  /* 글자용 녹색 — 흰/밝은 배경 위의 강조 글자·아이콘 */
+  --color-brand-point-ink: #1D6663;
+  /* 연한 로고 색 — 환불 안내, 후기 강조 */
+  --color-brand-soft: #D6F1EF;
   --color-brand-white: #ffffff;
-  --color-brand-lightgray: #f5f5f7;
-  --color-brand-black: #000000;
+  /* 옅은 바탕 — 정보 상자 */
+  --color-brand-lightgray: #F4F6F6;
+  /* 부드러운 검정 — 메뉴·신청 버튼·글자. text-black·bg-black 도 같은 색 */
+  --color-brand-black: #111414;
+  --color-black: #111414;
   /* 상태색 — 경고·마감·취소(빨강), 남성·안내(파랑) */
   --color-danger: #D92D20;
   --color-info: #2E6FD8;
@@ -37,6 +43,23 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
+/* 관리자 화면은 색을 바꾸지 않는다 (관리자 폴더의 layout.tsx). 모달이 body 에 붙어도 적용되게 :root 에 건다.
+   .site-colors = 관리자 메인이미지 탭의 미리보기 — 손님이 보는 색 그대로 */
+:root:has(.admin-colors) {
+  --color-brand-point: #40E0D0;
+  --color-brand-point-ink: #00807A;
+  --color-brand-lightgray: #f5f5f7;
+  --color-brand-black: #000000;
+  --color-black: #000000;
+}
+.site-colors {
+  --color-brand-point: #5EC6C2;
+  --color-brand-point-ink: #1D6663;
+  --color-brand-lightgray: #F4F6F6;
+  --color-brand-black: #111414;
+  --color-black: #111414;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -46,7 +69,7 @@ section {
 }
 
 .glow-point {
-  box-shadow: 0 0 20px rgba(64, 224, 208, 0.4), inset 0 0 10px rgba(64, 224, 208, 0.2);
+  box-shadow: 0 0 20px rgba(94, 198, 194, 0.4), inset 0 0 10px rgba(94, 198, 194, 0.2);
 }
 
 /* ─── 메인 "어울림 회원을 소개해요" 회원 카드 마키 (app/HomeClient.tsx #participants) ──────────────

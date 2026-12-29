@@ -204,7 +204,7 @@ export default function HomeClient({ initialParties = [] }: { initialParties?: P
         <section id="participants" className="py-16 md:py-24 bg-brand-lightgray overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 md:px-6 mb-8 md:mb-12">
             <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp} className="text-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E1F5EE] px-2.5 py-1 text-xs text-brand-point-ink mb-3 md:mb-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-xs text-brand-point-ink mb-3 md:mb-4">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand-point" aria-hidden="true" />
                 실시간 업데이트
               </span>

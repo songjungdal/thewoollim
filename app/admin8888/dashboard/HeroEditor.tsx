@@ -304,7 +304,7 @@ export default function HeroEditor() {
             <span>{curWarn.map(v => (v === "pc" ? "PC" : "모바일")).join("·")}: 글자가 잘 안 보일 수 있어요. 글자 톤을 바꾸거나 다른 이미지를 사용해 주세요</span>
           </p>
         )}
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
+        <div className="flex flex-col lg:flex-row gap-6 items-start site-colors">
           <div className="w-full lg:flex-1 min-w-0">
             <p className="text-[13px] md:text-sm font-bold text-gray-500 mb-2">PC (폭 1440px)</p>
             <ScaledPreview baseW={1440} baseH={380}>

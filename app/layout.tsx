@@ -64,7 +64,7 @@ export default function RootLayout({
         <script src="https://js.tosspayments.com/v2/standard" defer></script>
         <script src="https://cdn.portone.io/v2/browser-sdk.js" defer></script>
       </head>
-      <body className="bg-brand-lightgray text-brand-black antialiased font-sans selection:bg-brand-point selection:text-white">
+      <body className="bg-brand-lightgray text-brand-black antialiased font-sans selection:bg-brand-point selection:text-black">
         <ClientProviders>
           {children}
         </ClientProviders>

@@ -672,7 +672,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                 {rows.map((row, i) => {
                   const mine = isThisPartyRow(row.label);
                   return (
-                    <div key={i} className={`flex flex-col items-center justify-center rounded-xl border-2 px-2 py-3 text-center md:px-4 md:py-5 ${mine ? "border-brand-point bg-brand-point/5" : "border-gray-100 bg-white"}`}>
+                    <div key={i} className={`flex flex-col items-center justify-center rounded-xl border-2 px-2 py-3 text-center md:px-4 md:py-5 ${mine ? "border-brand-point bg-brand-soft/50" : "border-gray-100 bg-white"}`}>
                       {mine && <span className="mb-1.5 rounded-full bg-brand-point px-2 py-0.5 text-[11px] font-black text-black">이번 파티</span>}
                       <span className="text-[13px] font-bold text-brand-black break-keep md:text-[15px]">{row.label}</span>
                       <span className="mt-0.5 text-[14px] font-black tabular-nums text-brand-point-ink break-keep md:text-[17px]">{row.total}</span>
@@ -759,7 +759,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
 
   return (
     // 하단 고정 바 높이(모바일 68 / 태블릿 76px + 위 테두리 1px + 아이폰 홈 표시줄)만큼 아래 여백 — 마지막 내용·푸터가 바에 가리지 않게. PC 는 바가 없다(신청 상자)
-    <div className="flex min-h-screen flex-col pb-[calc(69px_+_env(safe-area-inset-bottom))] text-brand-black selection:bg-brand-point selection:text-white md:pb-[calc(77px_+_env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="flex min-h-screen flex-col pb-[calc(69px_+_env(safe-area-inset-bottom))] text-brand-black selection:bg-brand-point selection:text-black md:pb-[calc(77px_+_env(safe-area-inset-bottom))] lg:pb-0">
       <Header />
 
       <main className="flex-1 bg-white">

@@ -128,7 +128,7 @@ export default function JoinClient() {
                         type="checkbox"
                         checked={agree[a.key]}
                         onChange={e => setAgree(prev => ({ ...prev, [a.key]: e.target.checked }))}
-                        className="w-5 h-5 accent-[#00807A] flex-shrink-0"
+                        className="w-5 h-5 accent-brand-point-ink flex-shrink-0"
                         data-testid={`agree-${a.key}`}
                       />
                       <span className="text-sm md:text-[15px] font-bold break-keep">{a.label}</span>
