@@ -2697,7 +2697,7 @@ export default function AdminDashboard() {
                                       className="min-h-11 md:min-h-0 px-3 py-2 rounded-lg bg-brand-black text-white text-xs font-bold hover:bg-brand-point hover:text-black disabled:opacity-40">등록</button>
                                   )}
                                 </div>
-                                <p className="text-[13px] md:text-sm text-gray-500 mt-1.5">상세페이지 맨 위에 16:9 비율로 노출. 1600×900 권장(최소 1280×720), JPG 권장. 왼쪽 위는 상태 배지, 오른쪽 아래는 인원 표시가 겹치니 비워 두고 중요한 장면은 가운데에. 미등록 시 대표이미지가 원본 비율로 표시돼요.</p>
+                                <p className="text-[13px] md:text-sm text-gray-500 mt-1.5">솔로파티 상세페이지 맨 위에 16:9 비율로 노출(매칭파티는 공통 매장 사진이 나옵니다). 링크를 공유할 때 미리보기 이미지로는 두 종류 모두 쓰입니다. 1600×900 권장(최소 1280×720), JPG 권장.</p>
                                 {uploading === "heroImageUrl" && <p className="text-[13px] md:text-sm text-brand-point-ink mt-1">업로드 중...</p>}
                               </div>
                             </div>

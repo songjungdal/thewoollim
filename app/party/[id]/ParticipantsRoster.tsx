@@ -80,6 +80,7 @@ function GenderColumn({ gender, list, seats, hideProfile }: {
 }) {
   const t = TONES[gender];
   const pct = seats.cap > 0 ? Math.min(100, Math.round((seats.booked / seats.cap) * 100)) : 0;
+  const empty = seats.booked === 0 && !seats.full;   // 아직 확정된 사람이 없으면 "0/8" 대신 "모집 중" (docs/specs/homepage-improvement-2026-12.md PR 8)
   return (
     <div className="min-w-0 space-y-2" data-testid={`roster-${gender}`}>
       <div className={`rounded-xl ${t.head} p-2.5 md:flex md:items-center md:gap-3 md:px-4 md:py-3`}>
@@ -88,8 +89,9 @@ function GenderColumn({ gender, list, seats, hideProfile }: {
             <t.Icon className={`size-3.5 md:size-4 ${t.text}`} strokeWidth={2.5} />
           </span>
           <span className={`text-[14px] font-black md:text-[15px] ${t.text}`}>{t.label}</span>
-          <span className="ml-auto text-[13px] font-bold tabular-nums text-brand-black md:ml-1 md:text-[14px]">{seats.booked}/{seats.cap}</span>
+          <span className="ml-auto text-[13px] font-bold tabular-nums text-brand-black md:ml-1 md:text-[14px]">{empty ? "모집 중" : `${seats.booked}/${seats.cap}`}</span>
         </div>
+        {!empty && <>
         <div
           className="mt-2 h-1.5 overflow-hidden rounded-full bg-white md:mt-0 md:min-w-0 md:flex-1"
           role="progressbar"
@@ -103,6 +105,7 @@ function GenderColumn({ gender, list, seats, hideProfile }: {
         <p className="mt-1.5 text-[12px] font-bold tabular-nums text-gray-600 md:mt-0 md:flex-shrink-0 md:text-[13px]">
           {seats.full ? "마감" : `잔여 ${seats.remaining}석`}
         </p>
+        </>}
       </div>
       {list.map(p => {
         const meta = (hideProfile ? [p.ageBand] : [p.ageBand, p.mbti, p.job]).filter(Boolean).join(" · ");
