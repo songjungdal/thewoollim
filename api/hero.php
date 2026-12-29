@@ -2,7 +2,7 @@
 /**
  * 메인 히어로 슬라이드 (공개).
  *
- * GET → { ok: true, slides: [ { type: "brand", imagePc, imageMo, focusPc, focusMo, tonePc, toneMo },
+ * GET → { ok: true, slides: [ { type: "brand", title, imagePc, imageMo, focusPc, focusMo, tonePc, toneMo },
  *                             { type: "party", partyId, title, dateString, location, maleLeft, femaleLeft, almostFull,
  *                               href, imagePc, imageMo, focusPc, focusMo, tonePc, toneMo, fallbackImage } ... ] }
  *   slide[0] 은 항상 브랜드, 이후 모집중 파티 최대 3개. 규칙은 api/_hero.php 참고.

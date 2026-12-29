@@ -3,7 +3,7 @@
  * 메인 히어로(롤링 슬라이드) 공통 함수 — api/hero.php(공개), api/admin/hero.php(관리자)가 함께 쓴다.
  *
  * 설정 파일: api/data/hero.json
- *   { brand: { imagePc, imageMo, focusPc, focusMo, tonePc, toneMo, toneModePc, toneModeMo },
+ *   { brand: { title, imagePc, imageMo, focusPc, focusMo, tonePc, toneMo, toneModePc, toneModeMo },
  *     parties: [ { partyId, imagePc?, imageMo?, focusPc?, focusMo?, tonePc?, toneMo?, toneModePc?, toneModeMo? } ],  // 최대 3개, 순서 = 노출 순서
  *     autoFill: true }
  *   파일이 없거나 손상되면 기본값(브랜드 이미지 /images/hero-bg.webp, 톤 dark, parties [], autoFill true).
@@ -21,6 +21,8 @@ require_once __DIR__ . '/lib.php';
 
 const HERO_MAX_PARTIES = 3;
 const HERO_DEFAULT_IMAGE = '/images/hero-bg.webp';
+const HERO_DEFAULT_TITLE = '분당 미금역 8:8 로테이션 소개팅';   // 화면 쪽 기본값: app/lib/hero.ts HERO_DEFAULT_TITLE
+const HERO_TITLE_MAX = 40;
 const HERO_FALLBACK_PARTY_IMAGE = '/images/party_card_default_banner.jpg';
 
 function heroDefaultConfig(): array {
@@ -29,6 +31,7 @@ function heroDefaultConfig(): array {
             'imagePc' => HERO_DEFAULT_IMAGE, 'imageMo' => HERO_DEFAULT_IMAGE,
             'focusPc' => '50% 30%', 'focusMo' => '50% 0%',
             'tonePc' => 'dark', 'toneMo' => 'dark', 'toneModePc' => 'dark', 'toneModeMo' => 'dark',
+            'title' => HERO_DEFAULT_TITLE,
         ],
         'parties'  => [],
         'autoFill' => true,
@@ -45,6 +48,13 @@ function heroImagePath($v): ?string {
 function heroFocus($v, string $fallback): string {
     if (is_string($v) && preg_match('/^(\d{1,3})% (\d{1,3})%$/', $v, $m) && (int)$m[1] <= 100 && (int)$m[2] <= 100) return $v;
     return $fallback;
+}
+
+/** 브랜드 슬라이드 제목 — 한 줄 글자만, 최대 40자. 비었거나 없으면(예전 설정) 기본 제목 */
+function heroTitle($v): string {
+    if (!is_string($v)) return HERO_DEFAULT_TITLE;
+    $t = trim((string)preg_replace('/[\s\p{C}]+/u', ' ', $v));
+    return $t === '' ? HERO_DEFAULT_TITLE : mb_substr($t, 0, HERO_TITLE_MAX, 'UTF-8');
 }
 
 function heroTone($v, string $fallback = 'dark'): string {
@@ -80,7 +90,7 @@ function heroSanitizeConfig($cfg, bool $strict = false): array {
     if (!is_array($cfg)) return $def;
     $brandIn = is_array($cfg['brand'] ?? null) ? $cfg['brand'] : [];
     $out = [
-        'brand'    => heroSanitizeImageSet($brandIn, $def['brand'], false),
+        'brand'    => heroSanitizeImageSet($brandIn, $def['brand'], false) + ['title' => heroTitle($brandIn['title'] ?? null)],
         'parties'  => [],
         'autoFill' => array_key_exists('autoFill', $cfg) ? filter_var($cfg['autoFill'], FILTER_VALIDATE_BOOLEAN) : true,
     ];
@@ -159,7 +169,7 @@ function heroPartyInfos(): array {
 function heroBuildSlides(array $cfg, array $infos): array {
     $b = $cfg['brand'];
     $slides = [[
-        'type' => 'brand',
+        'type' => 'brand', 'title' => $b['title'],
         'imagePc' => $b['imagePc'], 'imageMo' => $b['imageMo'],
         'focusPc' => $b['focusPc'], 'focusMo' => $b['focusMo'],
         'tonePc'  => $b['tonePc'],  'toneMo'  => $b['toneMo'],

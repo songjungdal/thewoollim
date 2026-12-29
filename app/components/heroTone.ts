@@ -13,7 +13,7 @@ import type { HeroTone } from "../lib/hero";
 
 type Part = { mo: string; pc: string; md: string };
 export type HeroToneStyle = {
-  overlayMo: string;   // 모바일 오버레이 (하단 60%)
+  overlayMo: string;   // 모바일 오버레이 (전체)
   overlayPc: string;   // PC 오버레이
   title: Part;
   body: Part;
@@ -31,7 +31,7 @@ export type HeroToneStyle = {
 
 export const HERO_TONE: Record<HeroTone, HeroToneStyle> = {
   dark: {
-    overlayMo: "bg-gradient-to-t from-black/85 via-black/45 to-transparent",
+    overlayMo: "bg-gradient-to-t from-black/80 to-black/50",
     overlayPc: "inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent",
     title:  { mo: "text-white",    pc: "text-white",    md: "md:text-white" },
     body:   { mo: "text-white/85", pc: "text-white/85", md: "md:text-white/85" },
@@ -47,11 +47,11 @@ export const HERO_TONE: Record<HeroTone, HeroToneStyle> = {
       md: "md:bg-brand-black md:text-white md:border-white/20 md:hover:bg-brand-point md:hover:text-black",
     },
     indicatorPc: { track: "bg-white/30", fill: "bg-brand-point" },
-    overlay: { rgb: [0, 0, 0], stopsPc: [[0, 0.75], [0.5, 0.35], [1, 0]], stopsMo: [[0, 0], [0.4, 0], [0.7, 0.45], [1, 0.85]] },
+    overlay: { rgb: [0, 0, 0], stopsPc: [[0, 0.75], [0.5, 0.35], [1, 0]], stopsMo: [[0, 0.5], [1, 0.8]] },
     textRgb: [255, 255, 255],
   },
   light: {
-    overlayMo: "bg-gradient-to-t from-white/85 via-white/50 to-transparent",
+    overlayMo: "bg-gradient-to-t from-white/90 to-white/65",
     overlayPc: "inset-y-0 left-0 w-[55%] bg-gradient-to-r from-white/90 via-white/55 to-transparent",
     title:  { mo: "text-brand-black", pc: "text-brand-black", md: "md:text-brand-black" },
     body:   { mo: "text-neutral-700", pc: "text-neutral-700", md: "md:text-neutral-700" },
@@ -63,7 +63,7 @@ export const HERO_TONE: Record<HeroTone, HeroToneStyle> = {
       md: "md:bg-brand-black md:text-white md:border-transparent md:hover:bg-brand-point-ink md:hover:text-white",
     },
     indicatorPc: { track: "bg-black/15", fill: "bg-brand-point-ink" },
-    overlay: { rgb: [255, 255, 255], stopsPc: [[0, 0.9], [0.275, 0.55], [0.55, 0], [1, 0]], stopsMo: [[0, 0], [0.4, 0], [0.7, 0.5], [1, 0.85]] },
+    overlay: { rgb: [255, 255, 255], stopsPc: [[0, 0.9], [0.275, 0.55], [0.55, 0], [1, 0]], stopsMo: [[0, 0.65], [1, 0.9]] },
     textRgb: [0, 0, 0],
   },
 };

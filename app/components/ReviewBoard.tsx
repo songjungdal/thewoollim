@@ -50,6 +50,7 @@ export default function ReviewBoard() {
   const { isLoggedIn, mounted, verifySession } = useAuth();
   const router = useRouter();
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");   // 받기 전에는 "없습니다"라고 하지 않는다
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   // 메인페이지 후기 목록 — 5개씩 페이지 단위로 표시
@@ -82,12 +83,12 @@ export default function ReviewBoard() {
     fetch("/api/reviews.php", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
-        if (d?.ok && Array.isArray(d.reviews)) {
-          setReviews(d.reviews);
-          setPage(0); // 새로 작성/수정 후 최신순 1페이지부터 보이도록
-        }
+        if (!(d?.ok && Array.isArray(d.reviews))) throw new Error("형식 오류");
+        setReviews(d.reviews);
+        setLoadState("ready");
+        setPage(0); // 새로 작성/수정 후 최신순 1페이지부터 보이도록
       })
-      .catch(() => {});
+      .catch(() => setLoadState(prev => (prev === "ready" ? prev : "failed")));
   }, []);
 
   useEffect(() => {
@@ -198,7 +199,16 @@ export default function ReviewBoard() {
           </p>
         </motion.div>
 
-        {reviews.length === 0 ? (
+        {loadState !== "ready" ? (
+          <div className="py-16 text-center text-sm text-gray-500 md:text-base">
+            {loadState === "loading" ? <p role="status">후기를 불러오는 중</p> : (
+              <>
+                <p role="alert">후기를 불러오지 못했어요.</p>
+                <button type="button" onClick={() => { setLoadState("loading"); loadReviews(); }} className="mt-4 h-11 rounded-full border border-gray-300 px-6 text-sm font-bold text-gray-700 hover:border-brand-black">다시 불러오기</button>
+              </>
+            )}
+          </div>
+        ) : reviews.length === 0 ? (
           <div className="text-center py-16 text-gray-500 text-sm md:text-base">등록된 후기가 없습니다.</div>
         ) : (
           <div className="space-y-2.5 md:space-y-3">
