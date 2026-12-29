@@ -625,7 +625,7 @@ export default function MyPage() {
                               const meta  = STATUS_DISPLAY[b.status] ?? STATUS_DISPLAY.paid_pending_profile;
                               const cd = party?.calendarDate ?? "";
                               return (
-                                <li key={b.id} className="flex items-center gap-3 min-h-[48px] px-4 lg:px-6 py-2.5">
+                                <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[48px] px-4 lg:px-6 py-2.5">
                                   <span className={`flex-shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full whitespace-nowrap ${meta.tone}`} data-testid="past-booking-status">{partyCancelLabel(b) ?? meta.label}</span>
                                   {party ? (
                                     <Link href={`/party/${b.partyId}`} className="flex-1 min-w-0 truncate text-sm font-bold text-gray-800 hover:text-brand-point-ink transition-colors">
@@ -635,6 +635,12 @@ export default function MyPage() {
                                     <span className="flex-1 min-w-0 truncate text-sm font-bold text-gray-500">{`파티 #${b.partyId}`}</span>
                                   )}
                                   <span className="flex-shrink-0 text-xs text-gray-500 tabular-nums">{cd.length >= 10 ? `${cd.slice(5, 7)}.${cd.slice(8, 10)}` : "-"}</span>
+                                  {/* 참가 거절 — 전액 환불 안내 (docs/specs/party-cancel-toss-manual-refund.md 7-3) */}
+                                  {b.cancelReason === "participation_declined" && (
+                                    <span className="w-full text-xs text-gray-600 break-keep" data-testid="declined-notice">
+                                      참가가 어려워 취소되었어요.{(b.total ?? 0) > 0 && ` ${b.manualRefundStatus === "done" ? "전액 환불을 마쳤어요." : "전액 환불해 드려요."}`}
+                                    </span>
+                                  )}
                                 </li>
                               );
                             })}

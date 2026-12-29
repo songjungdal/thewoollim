@@ -52,9 +52,10 @@ foreach ($d as $b) {
         'updatedAt' => (string)($b['updatedAt']  ?? ''),
     ];
     // 파티 취소로 취소된 예약 — 마이페이지 "파티 취소 · 전액 환불" / 무통장 "환불 송금 예정·송금 완료" 표시용 (docs/specs/party-recruit-close-cancel.md 3장)
-    if ((string)($b['cancelReason'] ?? '') === 'party_cancelled') {
+    //  참가 거절(participation_declined)로 취소된 예약도 같은 값으로 표시한다 (docs/specs/party-cancel-toss-manual-refund.md 7-3)
+    if (in_array((string)($b['cancelReason'] ?? ''), ['party_cancelled', 'participation_declined'], true)) {
         $row = &$out[count($out) - 1];
-        $row['cancelReason']  = 'party_cancelled';
+        $row['cancelReason']  = (string)$b['cancelReason'];
         $row['paymentMethod'] = (string)($b['paymentMethod'] ?? '') === 'vbank' ? 'vbank' : 'card';
         if (is_array($b['manualRefund'] ?? null)) {
             $row['manualRefundStatus'] = (string)($b['manualRefund']['status'] ?? '') === 'done' ? 'done' : 'pending';

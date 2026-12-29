@@ -172,15 +172,8 @@ if (in_array($action, ['recruit', 'cancel_preview', 'cancel_party', 'cancel_retr
     if ($action === 'manual_refund_done') {
         $email = normalizeEmail((string)($body['email'] ?? ''));
         $bid   = (string)($body['bookingId'] ?? '');
-        $done = partyCancelMarkManualRefundDone($partyId, $email, $bid, $adminId);
+        $done = finishManualRefund($party, $email, $bid, $adminId);
         if (is_string($done)) jsonFail($done);
-        require_once __DIR__ . '/_log_detail.php';
-        $isToss = manualRefundMethod($done['booking']) === 'toss';
-        if ($isToss) notifyPartyCancelSms($email, $party, 'card_manual_done', (int)$done['amount'], '');
-        logAdminActivity('update', 'booking', $bid,
-            ($isToss ? '파티 취소 토스 직접 환불 완료' : '파티 취소 무통장 환불 송금 완료') . " — 파티 #{$partyId} " . (string)($party['title'] ?? '') . ', ' . number_format((int)$done['amount']) . '원',
-            ['manualRefund' => 'pending'], ['manualRefund' => 'done'],
-            adminLogBookingDetail($email, $done['booking'], [($isToss ? '토스 환불 금액' : '송금 금액') => number_format((int)$done['amount']) . '원']));
         jsonOut(['ok' => true, 'manualRefund' => $done['booking']['manualRefund']]);
     }
 

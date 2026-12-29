@@ -99,7 +99,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | 메인 이미지 슬라이드 계산 | `app/lib/hero.ts`(`buildHeroSlides`) | `api/_hero.php`(`heroBuildSlides`) |
 | 환불 비율 | `app/lib/refund.ts` — 결제 링크 화면 `/pay/`(`app/lib/paylink.ts`가 `REFUND_TABLE`을 그대로 씀) | `api/lib.php`(`refundQuote`) — `api/payments/cancel-request.php`(취소 요청한 날 기준 금액 저장), `api/admin/bookings.php`(관리자 승인), `api/admin/paylinks.php`·`api/paylink/_lib.php`(결제 링크 취소 규정 금액·결제 시점 규정 보존) |
 | 테스트 회원 범위 | `app/lib/testUsers.ts`(`TEST_USER_MAX`, `isTestUser`) | `api/lib.php`(`TEST_USER_MAX`, `isTestUser`) |
-| 문자 발송 제외 대상 | — | `api/lib.php`(`isSmsExcludedAccount`) 한 곳. 신청 접수·참가 확정·취소·프로필 안내 문자, 회원정보 수정의 번호 변경 안내 문자(`api/account/phone-verify.php`, `api/admin/users.php`)와 `api/cron/*.php`가 이 함수를 쓴다. 휴대폰 변경 인증번호(`api/account/phone-code.php`)는 테스트 회원(`isTestUser`)이면 보내지 않고 화면에 보여준다. 임시 비밀번호 문자(`api/auth/reset-password.php`)는 이 함수를 쓰지 않고 테스트 회원(`isTestUser`)과 관리자 계정 도메인을 따로 검사한다 |
+| 문자 발송 제외 대상 | — | `api/lib.php`(`isSmsExcludedAccount`) 한 곳. 신청 접수·참가 확정·취소·참가 거절·프로필 안내 문자, 회원정보 수정의 번호 변경 안내 문자(`api/account/phone-verify.php`, `api/admin/users.php`)와 `api/cron/*.php`가 이 함수를 쓴다. 휴대폰 변경 인증번호(`api/account/phone-code.php`)는 테스트 회원(`isTestUser`)이면 보내지 않고 화면에 보여준다. 임시 비밀번호 문자(`api/auth/reset-password.php`)는 이 함수를 쓰지 않고 테스트 회원(`isTestUser`)과 관리자 계정 도메인을 따로 검사한다 |
 
 쿠폰 적용 불가 안내 문구는 `api/coupon-messages.json` 한 파일을 화면(`app/lib/data.ts`)과 서버(`api/lib.php`)가 함께 읽는다.
 

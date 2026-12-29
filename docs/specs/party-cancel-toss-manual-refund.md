@@ -5,6 +5,7 @@
 - 앞선 명세서: `docs/specs/party-recruit-close-cancel.md` (파티 취소)
 - 상태: **긴급.** 1월 회차를 취소하게 되면 바로 필요하다. 개발 후 바로 배포.
 - 이 문서를 `docs/specs/party-cancel-toss-manual-refund.md`로 저장소에 함께 넣는다.
+- **진행 상황 (2026-12-30): PR A 배포 완료(GitHub #139), PR B 구현**
 - **PR 두 개로 나눈다: PR A(1~6장, 파티 취소) → 배포 → PR B(7장, 참가 거절 전액 환불)**
 
 ---

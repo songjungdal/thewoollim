@@ -23,6 +23,8 @@ require_once __DIR__ . '/_party_cancel_sms.php';
 require_once __DIR__ . '/../notify/_telegram.php';
 
 const PARTY_CANCEL_REASON_MAX = 50;
+/** 전액 환불로 취소된 예약의 cancelReason — 직접 환불(manualRefund)이 남을 수 있다: 파티 취소 / 참가 거절(명세 7장) */
+const MANUAL_REFUND_REASONS = ['party_cancelled', 'participation_declined'];
 
 /**
  * 파티 취소·직접 환불 처리를 한 번에 하나만 돌린다 — 두 관리자가 동시에 누르거나 두 번 눌러도 중복 환불·중복 문자가 없게.
@@ -143,7 +145,7 @@ function partyCancelPreview(array $party): array {
     foreach (partyCancelBookings($partyId, $users) as [$email, $b]) {
         $info = $users['byEmail'][$email] ?? ['name' => '', 'phone' => ''];
         $mr = $b['manualRefund'] ?? null;
-        if (is_array($mr) && (string)($b['cancelReason'] ?? '') === 'party_cancelled') {
+        if (is_array($mr) && in_array((string)($b['cancelReason'] ?? ''), MANUAL_REFUND_REASONS, true)) {
             $manual[] = [
                 'email' => $email, 'name' => $info['name'], 'phone' => $info['phone'], 'bookingId' => (string)($b['id'] ?? ''),
                 'amount' => (int)($mr['amount'] ?? 0), 'status' => (string)($mr['status'] ?? 'pending') === 'done' ? 'done' : 'pending',
@@ -278,8 +280,8 @@ function partyCancelMarkManualRefundDone(string $partyId, string $email, string 
     $list = loadBookings($email);
     foreach ($list as $i => $b) {
         if (!is_array($b) || (string)($b['id'] ?? '') !== $bid) continue;
-        if ((string)($b['partyId'] ?? '') !== $partyId || (string)($b['cancelReason'] ?? '') !== 'party_cancelled' || !is_array($b['manualRefund'] ?? null)) {
-            return '파티 취소로 생긴 직접 환불 예약이 아닙니다.';
+        if ((string)($b['partyId'] ?? '') !== $partyId || !in_array((string)($b['cancelReason'] ?? ''), MANUAL_REFUND_REASONS, true) || !is_array($b['manualRefund'] ?? null)) {
+            return '직접 환불할 예약이 아닙니다.';
         }
         if ((string)($b['manualRefund']['status'] ?? '') === 'done') return manualRefundMethod($b) === 'toss' ? '이미 토스 환불 완료로 표시된 예약입니다.' : '이미 송금 완료로 표시된 예약입니다.';
         $list[$i]['manualRefund']['status'] = 'done';
@@ -293,6 +295,100 @@ function partyCancelMarkManualRefundDone(string $partyId, string $email, string 
         return ['booking' => $list[$i], 'amount' => (int)($b['manualRefund']['amount'] ?? 0)];
     }
     return '예약을 찾을 수 없습니다.';
+}
+
+/**
+ * 직접 환불 완료 처리 전체 — 기록 + (토스 건) 환불 완료 문자 + 활동 로그. 파티 취소 화면과 예약 목록이 같이 쓴다.
+ * partyCancelLock() 을 잡고 부른다. 반환은 partyCancelMarkManualRefundDone 과 같음
+ */
+function finishManualRefund(array $party, string $email, string $bid, string $adminId) {
+    $partyId = (string)$party['id'];
+    $done = partyCancelMarkManualRefundDone($partyId, $email, $bid, $adminId);
+    if (is_string($done)) return $done;
+    $isToss = manualRefundMethod($done['booking']) === 'toss';
+    if ($isToss) notifyPartyCancelSms($email, $party, 'card_manual_done', (int)$done['amount'], '');
+    $label = (string)($done['booking']['cancelReason'] ?? '') === 'participation_declined' ? '참가 거절' : '파티 취소';
+    require_once __DIR__ . '/_log_detail.php';
+    logAdminActivity('update', 'booking', $bid,
+        $label . ($isToss ? ' 토스 직접 환불 완료' : ' 무통장 환불 송금 완료') . " — 파티 #{$partyId} " . (string)($party['title'] ?? '') . ', ' . number_format((int)$done['amount']) . '원',
+        ['manualRefund' => 'pending'], ['manualRefund' => 'done'],
+        adminLogBookingDetail($email, $done['booking'], [($isToss ? '토스 환불 금액' : '송금 금액') => number_format((int)$done['amount']) . '원']));
+    return $done;
+}
+
+/** [참가 거절]을 쓸 수 있는 예약인지 — 결제완료(프로필 대기)·확정 대기 중만. 안 되면 이유, 되면 null */
+function declineBlockedReason(array $b): ?string {
+    if (!in_array((string)($b['status'] ?? ''), ['paid_pending_profile', 'pending_approval'], true)) {
+        return '결제완료·확정 대기 중인 예약만 참가 거절할 수 있습니다. 화면을 새로고침해 상태를 확인해주세요.';
+    }
+    if ((string)($b['paymentMethod'] ?? '') === 'vbank' && empty($b['vbankPaidAt'])) return '무통장 입금 확인 전인 예약입니다.';
+    return null;
+}
+
+/**
+ * [참가 거절] — 남은 날과 관계없이 전액 환불 (docs/specs/party-cancel-toss-manual-refund.md 7-3). partyCancelLock() 을 잡고 부른다.
+ *  - 카드: 토스 전액 취소. 거절되면 예약을 바꾸지 않고 tossFailed 를 돌려준다 → 관리자가 [토스 직접 환불로 처리]($tossManual)
+ *  - 무통장 입금 완료: manualRefund(송금 필요)
+ * 반환 ['ok' => true, 'amount', 'kind', 'manual', 'before', 'release'] 또는 ['ok' => false, 'error', 'tossFailed']
+ */
+function declineBooking(array $party, string $email, string $bid, bool $tossManual): array {
+    $find = function () use ($email, $bid): array {
+        $list = loadBookings($email);
+        foreach ($list as $i => $b) {
+            if (is_array($b) && (string)($b['id'] ?? '') === $bid) return [$list, $i];
+        }
+        return [$list, null];
+    };
+    [$list, $idx] = $find();
+    if ($idx === null) return ['ok' => false, 'error' => '예약을 찾을 수 없습니다.', 'tossFailed' => false];
+    $b = $list[$idx];
+    $blocked = declineBlockedReason($b);
+    if ($blocked !== null) return ['ok' => false, 'error' => $blocked, 'tossFailed' => false];
+
+    $isVbank = (string)($b['paymentMethod'] ?? '') === 'vbank';
+    $amount  = partyCancelAmount($b, $isVbank ? 'vbank_paid' : 'card');
+    $manual  = !$isVbank && $tossManual && $amount > 0;
+    $partyId = (string)($b['partyId'] ?? '');
+
+    if (!$isVbank && !$manual && $amount > 0) {
+        $paymentKey = (string)($b['paymentId'] ?? '');
+        $toss = $paymentKey === ''
+            ? ['ok' => false, 'error' => '결제 키(paymentId)가 없어 카드 취소를 진행할 수 없습니다.']
+            : bookingTossCancel($paymentKey, $amount, '참가 거절 전액 환불', 'DECLINE_REFUND');
+        if (!$toss['ok']) {
+            @file_put_contents(dataDir() . '/_admin_cancellations.log', sprintf(
+                "[%s] DECLINE_FAILED email=%s bid=%s partyId=%s amount=%d error=%s\n",
+                date('c'), $email, $bid, $partyId, $amount, $toss['error']
+            ), FILE_APPEND);
+            return ['ok' => false, 'error' => $toss['error'], 'tossFailed' => true];
+        }
+        // 토스 처리 사이에 다른 관리자가 바꿨을 수 있으므로 다시 읽는다 (환불은 이미 됐으므로 취소되지 않은 예약이면 그대로 거절 처리)
+        [$list, $idx] = $find();
+        if ($idx === null || in_array((string)($list[$idx]['status'] ?? ''), ['cancelled', 'refund_completed'], true)) {
+            return ['ok' => false, 'error' => '카드 결제는 전액 취소됐지만, 그 사이 다른 처리로 이미 취소된 예약입니다. 문자는 보내지 않았으니 예약 상태를 확인해주세요.', 'tossFailed' => false];
+        }
+    }
+
+    $before = $list[$idx];
+    $now = date('c');
+    $list[$idx]['status']       = 'cancelled';
+    $list[$idx]['updatedAt']    = $now;
+    $list[$idx]['cancelledAt']  = $now;
+    $list[$idx]['cancelledBy']  = 'admin';
+    $list[$idx]['cancelReason'] = 'participation_declined';
+    if ($manual) $list[$idx]['manualRefund'] = tossManualRefundRecord($before, $amount, $now);
+    elseif ($isVbank && $amount > 0) $list[$idx]['manualRefund'] = ['amount' => $amount, 'status' => 'pending', 'createdAt' => $now];
+    elseif (!$isVbank) $list[$idx]['refundAmount'] = (int)($before['refundAmount'] ?? 0) + $amount;
+    saveBookings($email, $list);
+    $release = bookingReleaseAfterCancel($email, $before);
+
+    $kind = $manual ? 'card_manual' : ($isVbank ? 'vbank_paid' : 'card');
+    @file_put_contents(dataDir() . '/_admin_cancellations.log', sprintf(
+        "[%s] DECLINED email=%s bid=%s partyId=%s kind=%s amount=%d\n",
+        date('c'), $email, $bid, $partyId, $kind, $amount
+    ), FILE_APPEND);
+    notifyDeclineSms($email, $party, $kind, $amount);
+    return ['ok' => true, 'amount' => $amount, 'kind' => $kind, 'manual' => $manual || ($isVbank && $amount > 0), 'before' => $before, 'release' => $release];
 }
 
 /** 텔레그램 (명세 6-2 6번) — 설정이 켜져 있을 때만(telegramSend 가 판단). 회원 이름·연락처는 넣지 않는다 */

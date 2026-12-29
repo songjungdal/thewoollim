@@ -150,6 +150,10 @@ export default function RefundPage() {
                 <ul className="bg-gray-50 border border-gray-100 rounded-2xl md:rounded-3xl p-6 md:p-9 space-y-4 md:space-y-5 text-sm md:text-base text-gray-700 leading-relaxed">
                   <li className="flex gap-3">
                     <span className="text-brand-point-ink font-black flex-shrink-0">·</span>
+                    <span>결제 후 운영진 확인에서 참가가 확정되지 않은 경우 <span className="font-bold text-gray-900">전액 환불</span>해 드립니다.</span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="text-brand-point-ink font-black flex-shrink-0">·</span>
                     <span>주최측의 사정으로 파티가 취소될 경우 <span className="font-bold text-gray-900">전액 환불</span>해 드립니다.</span>
                   </li>
                   <li className="flex gap-3">
