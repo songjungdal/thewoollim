@@ -1459,7 +1459,7 @@ export default function AdminDashboard() {
     // 즉시 화면에서 제거 (낙관적 업데이트) + 서버 동기화
     setUsers(prev => prev.filter(u => u.email !== email));
     setBookings(prev => prev.filter(b => b.userEmail !== email));
-    // 메인 페이지 '실시간 참여자' 등 다른 탭에 즉시 알림 → 캐시 무효화
+    // 메인 페이지 '회원 소개' 등 다른 탭에 즉시 알림 → 캐시 무효화
     try {
       const ch = new BroadcastChannel("woollim_users");
       ch.postMessage({ type: "deleted", email, at: Date.now() });
