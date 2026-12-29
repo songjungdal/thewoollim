@@ -6,7 +6,7 @@
  *  - 독립 레이아웃 (메인 라우팅과 세션 격리 — 흐름이 이 페이지 안에서 완결)
  *  - 배경: 메인 hero-bg + 상시 backdrop-blur + 어두운 오버레이 (차분한 톤)
  *  - 로고: 클릭 불가 (pointer-events-none)
- *  - 컬러 규칙: 포인트(청록 #40E0D0)는 '배경'에만. 청록 배경 위 폰트는 무조건 검정(#000).
+ *  - 컬러 규칙: 포인트(로고색 #5EC6C2)는 '배경'에만. 로고색 배경 위 폰트는 무조건 검정(#111414).
  *  - 로그인 게이트 → 프로필 → 파티 선택 → 상태별(미시작/투표중/종료) 분기
  *
  * 성별 분리 모델(v4.1): voter 는 본인 성별, picks 는 반대 성별의 번호.
@@ -275,7 +275,7 @@ export default function MatchingResultsPage() {
           <span
             role="status"
             aria-label="불러오는 중"
-            className="block w-11 h-11 rounded-full border-[3px] border-white/15 border-t-[#40E0D0] animate-spin"
+            className="block w-11 h-11 rounded-full border-[3px] border-white/15 border-t-brand-point animate-spin"
           />
           <p className="text-white/55 font-bold text-sm tracking-wide">투표 정보를 불러오는 중입니다</p>
         </main>
@@ -306,7 +306,7 @@ export default function MatchingResultsPage() {
                   placeholder="이메일"
                   autoComplete="username"
                   required
-                  className="w-full px-5 py-4 rounded-2xl border-2 border-gray-200 bg-gray-50 focus:bg-white focus:border-[#40E0D0] outline-none font-bold text-base"
+                  className="w-full px-5 py-4 rounded-2xl border-2 border-gray-200 bg-gray-50 focus:bg-white focus:border-brand-point outline-none font-bold text-base"
                 />
                 <input
                   type="password"
@@ -315,13 +315,13 @@ export default function MatchingResultsPage() {
                   placeholder="비밀번호"
                   autoComplete="current-password"
                   required
-                  className="w-full px-5 py-4 rounded-2xl border-2 border-gray-200 bg-gray-50 focus:bg-white focus:border-[#40E0D0] outline-none font-bold text-base"
+                  className="w-full px-5 py-4 rounded-2xl border-2 border-gray-200 bg-gray-50 focus:bg-white focus:border-brand-point outline-none font-bold text-base"
                 />
                 {/* 청록 배경 버튼 → 글자는 검정 (#000) */}
                 <button
                   type="submit"
                   disabled={loggingIn}
-                  className="w-full bg-[#40E0D0] text-black py-4 rounded-2xl font-black text-lg active:scale-[0.98] transition-transform disabled:bg-gray-200 disabled:text-gray-400"
+                  className="w-full bg-brand-point text-black py-4 rounded-2xl font-black text-lg active:scale-[0.98] transition-transform disabled:bg-gray-200 disabled:text-gray-400"
                 >
                   {loggingIn ? "로그인 중..." : "로그인"}
                 </button>
@@ -340,7 +340,7 @@ export default function MatchingResultsPage() {
               <p className="text-[15px] text-gray-600 font-bold mb-7 leading-relaxed break-keep">
                 매칭 투표는 참가확정 회원만 참여할 수 있어요.<br />참가확정 후 다시 방문해주세요.
               </p>
-              <Link href="/" className="inline-block bg-[#40E0D0] text-black px-8 py-4 rounded-2xl font-black active:scale-[0.98] transition-transform">
+              <Link href="/" className="inline-block bg-brand-point text-black px-8 py-4 rounded-2xl font-black active:scale-[0.98] transition-transform">
                 홈페이지로 돌아가기
               </Link>
             </div>
@@ -374,18 +374,18 @@ export default function MatchingResultsPage() {
               {data.parties.length > 0 && (
                 <div className="bg-white/97 rounded-3xl shadow-xl p-6">
                   {/* 년도월별 스텝 필터 — 중앙 'YYYY년 MM월' 배지 + 좌우 화살표.
-                      활성 배지·내비 버튼 = 시그니처 청록(#40E0D0) 배경 + 검정 글자. */}
+                      활성 배지·내비 버튼 = 로고색(#5EC6C2) 배경 + 검정 글자. */}
                   <div className="flex items-center justify-center gap-3 mb-5">
                     <button
                       type="button"
                       onClick={() => stepMonth(-1)}
                       disabled={monthIdx <= 0}
                       aria-label="이전 달"
-                      className="flex-shrink-0 w-11 h-11 rounded-full bg-[#40E0D0] text-black flex items-center justify-center active:scale-90 transition-all disabled:bg-gray-200 disabled:text-gray-300"
+                      className="flex-shrink-0 w-11 h-11 rounded-full bg-brand-point text-black flex items-center justify-center active:scale-90 transition-all disabled:bg-gray-200 disabled:text-gray-300"
                     >
                       <ChevronLeft size={22} strokeWidth={2.5} />
                     </button>
-                    <div className="min-w-[150px] text-center px-5 py-3 rounded-2xl bg-[#40E0D0] text-black font-black text-lg tabular-nums">
+                    <div className="min-w-[150px] text-center px-5 py-3 rounded-2xl bg-brand-point text-black font-black text-lg tabular-nums">
                       {monthLabel(selectedMonth)}
                     </div>
                     <button
@@ -393,7 +393,7 @@ export default function MatchingResultsPage() {
                       onClick={() => stepMonth(1)}
                       disabled={monthIdx >= monthOptions.length - 1}
                       aria-label="다음 달"
-                      className="flex-shrink-0 w-11 h-11 rounded-full bg-[#40E0D0] text-black flex items-center justify-center active:scale-90 transition-all disabled:bg-gray-200 disabled:text-gray-300"
+                      className="flex-shrink-0 w-11 h-11 rounded-full bg-brand-point text-black flex items-center justify-center active:scale-90 transition-all disabled:bg-gray-200 disabled:text-gray-300"
                     >
                       <ChevronRight size={22} strokeWidth={2.5} />
                     </button>
@@ -414,7 +414,7 @@ export default function MatchingResultsPage() {
                             type="button"
                             onClick={() => setSelectedPartyId(p.id)}
                             className={`w-full text-left px-6 py-5 rounded-2xl border-2 transition-all active:scale-[0.99] ${
-                              active ? "bg-[#40E0D0] border-[#40E0D0]" : "bg-gray-50 border-gray-200"
+                              active ? "bg-brand-point border-brand-point" : "bg-gray-50 border-gray-200"
                             }`}
                           >
                             {/* 선택 카드(청록 배경) → 글자 검정 */}
@@ -467,7 +467,7 @@ export default function MatchingResultsPage() {
                           <p className="text-sm font-black text-gray-500 mb-3">내가 선택한 {oppositeKor} 번호</p>
                           <div className="flex flex-wrap gap-3 justify-center">
                             {selectedParty.my_vote.picks.map((p, idx) => (
-                              <span key={idx} className="inline-flex items-center px-7 py-4 rounded-2xl bg-white border-2 border-[#40E0D0] font-black text-2xl text-black">
+                              <span key={idx} className="inline-flex items-center px-7 py-4 rounded-2xl bg-white border-2 border-brand-point font-black text-2xl text-black">
                                 {p}번
                               </span>
                             ))}
@@ -481,7 +481,7 @@ export default function MatchingResultsPage() {
                       <button
                         type="button"
                         onClick={() => setEditing(true)}
-                        className="w-full bg-[#40E0D0] text-black py-4 rounded-2xl font-black text-lg active:scale-[0.98] transition-transform"
+                        className="w-full bg-brand-point text-black py-4 rounded-2xl font-black text-lg active:scale-[0.98] transition-transform"
                       >
                         투표 수정하기
                       </button>
@@ -509,7 +509,7 @@ export default function MatchingResultsPage() {
                             onChange={e => setMyNumber(e.target.value.replace(/\D/g, "").slice(0, 2))}
                             placeholder="예: 3"
                             aria-label="내 매칭번호"
-                            className="flex-1 min-w-0 px-6 py-5 rounded-2xl border-2 border-gray-200 focus:border-[#40E0D0] outline-none font-black text-2xl tabular-nums text-center"
+                            className="flex-1 min-w-0 px-6 py-5 rounded-2xl border-2 border-gray-200 focus:border-brand-point outline-none font-black text-2xl tabular-nums text-center"
                             required
                           />
                         </div>
@@ -528,14 +528,14 @@ export default function MatchingResultsPage() {
                               value={pick1}
                               onChange={e => setPick1(e.target.value.replace(/\D/g, "").slice(0, 2))}
                               placeholder="첫번째"
-                              className="min-w-0 px-5 py-5 rounded-2xl border-2 border-gray-200 focus:border-[#40E0D0] outline-none font-black text-xl tabular-nums text-center"
+                              className="min-w-0 px-5 py-5 rounded-2xl border-2 border-gray-200 focus:border-brand-point outline-none font-black text-xl tabular-nums text-center"
                             />
                             <input
                               type="number" min={1} max={99}
                               value={pick2}
                               onChange={e => setPick2(e.target.value.replace(/\D/g, "").slice(0, 2))}
                               placeholder="두번째"
-                              className="min-w-0 px-5 py-5 rounded-2xl border-2 border-gray-200 focus:border-[#40E0D0] outline-none font-black text-xl tabular-nums text-center"
+                              className="min-w-0 px-5 py-5 rounded-2xl border-2 border-gray-200 focus:border-brand-point outline-none font-black text-xl tabular-nums text-center"
                             />
                           </div>
                         </div>
@@ -545,7 +545,7 @@ export default function MatchingResultsPage() {
                       <button
                         type="submit"
                         disabled={submitting || !myNumber}
-                        className="w-full bg-[#40E0D0] text-black py-5 rounded-2xl font-black text-xl active:scale-[0.98] transition-transform disabled:bg-gray-200 disabled:text-gray-400"
+                        className="w-full bg-brand-point text-black py-5 rounded-2xl font-black text-xl active:scale-[0.98] transition-transform disabled:bg-gray-200 disabled:text-gray-400"
                       >
                         {submitting ? "저장 중..." : "투표 완료하기"}
                       </button>
@@ -581,7 +581,7 @@ export default function MatchingResultsPage() {
                           {result.matches.map((m, idx) => (
                             <div key={idx}>
                               {/* 축하 헤더 — 청록 배경 → 글자 검정 */}
-                              <div className="text-center py-6 px-5 bg-[#40E0D0] rounded-2xl mb-4">
+                              <div className="text-center py-6 px-5 bg-brand-point rounded-2xl mb-4">
                                 <p className="text-sm font-black text-black/70 mb-1">[어울림] 축하합니다! 상호 매칭 성공</p>
                                 <p className="text-xl font-black text-black break-keep">
                                   {m.gender} {m.voter_number}번과<br />매칭이 되었습니다!
@@ -596,7 +596,7 @@ export default function MatchingResultsPage() {
                                 </p>
                               </div>
                               {/* 상대 카드 — 이름 + 연락처 */}
-                              <div className="bg-gray-50 border-2 border-[#40E0D0] rounded-2xl p-6">
+                              <div className="bg-gray-50 border-2 border-brand-point rounded-2xl p-6">
                                 <p className="text-xs font-black text-gray-500 mb-1">매칭된 회원의 이름</p>
                                 <h3 className="text-2xl font-black text-black mb-4 break-keep">{m.name}</h3>
                                 <p className="text-xs font-black text-gray-500 mb-1">연락처</p>
@@ -625,7 +625,7 @@ export default function MatchingResultsPage() {
                             <Link href="/" className="bg-black text-white px-7 py-4 rounded-2xl font-black active:scale-[0.98] transition-transform">
                               홈페이지로 돌아가기
                             </Link>
-                            <Link href="/#apply" className="bg-[#40E0D0] text-black px-7 py-4 rounded-2xl font-black active:scale-[0.98] transition-transform">
+                            <Link href="/#apply" className="bg-brand-point text-black px-7 py-4 rounded-2xl font-black active:scale-[0.98] transition-transform">
                               다음 파티 보기
                             </Link>
                           </div>

@@ -9,7 +9,7 @@ export default function RefundNotice({ calendarDate, now, className = "" }: { ca
   const n = now ? refundNotice(calendarDate, now) : null;
   if (!n) return null;
   return (
-    <div className={`flex items-start gap-2.5 rounded-xl bg-brand-point/10 px-4 py-3 text-left ${className}`} data-testid="refund-notice" data-days={n.days}>
+    <div className={`flex items-start gap-2.5 rounded-xl bg-brand-soft px-4 py-3 text-left ${className}`} data-testid="refund-notice" data-days={n.days}>
       <CalendarCheck className="mt-0.5 size-4 flex-shrink-0 text-brand-point-ink" aria-hidden />
       <div className="min-w-0 break-keep leading-relaxed">
         <p className="text-[14px] font-bold text-brand-black md:text-[15px]">{n.text.replace(/% 환불/g, "%\u00a0환불")}</p>
