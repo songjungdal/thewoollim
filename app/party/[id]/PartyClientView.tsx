@@ -2,7 +2,7 @@
 
 import { Fragment, useState, useEffect, useRef, useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ShoppingBag, X, Users as UsersIcon, CalendarDays, MapPin, UserRound, ChevronDown, ShieldCheck, Clock, Ban } from "lucide-react";
+import { ArrowLeft, ShoppingBag, X, MapPin, ChevronDown, ShieldCheck, Clock, Ban } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "../../components/Header";
@@ -10,21 +10,21 @@ import Footer from "../../components/Footer";
 import DiscountArrow from "../../components/DiscountArrow";
 import DiscountBadge from "../../components/DiscountBadge";
 import FitWidth from "../../components/FitWidth";
-import { partyStockStatus, partyRecruitState, recruitClosingSoon, stockWithRecruit, partyEventDate, kstHHMM, RECRUIT_CLOSE_BEFORE_MIN, withLiveCounts, dateOnly, partyHasOptions, partyHasDiscount, discountedPrice, partyTypeOf, PARTY_TYPE_LABELS, type Party, type PartyType } from "../../lib/data";
+import { partyStockStatus, partyRecruitState, recruitClosingSoon, stockWithRecruit, partyEventDate, kstHHMM, RECRUIT_CLOSE_BEFORE_MIN, withLiveCounts, partyHasOptions, partyHasDiscount, discountedPrice, partyTypeOf, PARTY_TYPE_LABELS, type Party, type PartyType } from "../../lib/data";
 import PartyOptionPicker, { optionClosedFor } from "./PartyOptionPicker";
 import { PARTY_GUIDES, visibleNotices, markupToGuideText } from "../../lib/partyGuides";
 import { templateFor, normalizeDetail, timelineTitleOf, DEFAULT_ABOUT_TITLE, DEFAULT_APPLY_TITLE, DEFAULT_NOTICE_TITLE, DEFAULT_BEFORE_APPLY_TITLE, type PartyDetail, type DetailImageSlot } from "../../lib/partyDetailTemplates";
 import { useAuth } from "../../context/AuthContext";
 import { useParties, PARTIES_NOT_LOADED } from "../../lib/useParties";
 import { checkEligibility, calculateAge } from "../../lib/eligibility";
-import { partyShortDate } from "../../lib/partySeo";
-import { optionsMinPrice } from "../../lib/partyOptions";
+import { partyFees, partyKindText, partyPlaceText, partyTargetText, partyWhenText } from "../../lib/partySummary";
 import ParticipantsRoster, { type Participant, type GenderSeats, type RosterStatus } from "./ParticipantsRoster";
 import PartyCtaButtons, { type PartyCtaState } from "./PartyCtaButtons";
-import PartyBottomBar, { type BarFee } from "./PartyBottomBar";
+import PartyBottomBar from "./PartyBottomBar";
 import DetailPhotos from "./DetailPhotos";
 import PhotoGateModal from "../../components/PhotoGateModal";
 import LoginGateModal from "../../components/LoginGateModal";
+import RefundNotice from "../../components/RefundNotice";
 import { fetchVerificationState, photoGateCode, type PhotoGateCode } from "../../lib/verification";
 import { canGoBackInSite } from "../../lib/navHistory";
 import { useMinuteNow } from "../../lib/useMinuteNow";
@@ -36,13 +36,18 @@ const noSubscribe = () => () => {};
 /** 지금 시각(한국 시간) "HH:MM" — 참가자 명단 "14:05 기준" */
 const hhmmKST = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 
-/** 본문 폭 — 모바일 좌우 16px / 태블릿 본문 720px(좌우 24px) / PC 본문 860px (docs/specs/party-detail-relayout.md F) */
-const CONTAINER = "mx-auto w-full px-4 md:max-w-[768px] md:px-6 lg:max-w-[908px]";
+/**
+ * 화면 배치 — 모바일·태블릿은 한 단(좌우 16px / 본문 720px), PC(lg~)는 왼쪽 사진·설명 + 오른쪽 신청 상자 두 단
+ * (docs/specs/homepage-improvement-2026-12.md PR 8). 신청 상자는 스크롤을 따라온다.
+ */
+const PAGE_GRID = "mx-auto w-full px-4 md:max-w-[768px] md:px-6 lg:grid lg:max-w-[1200px] lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-x-12";
 /** 섹션 제목 — 모바일 20px / 태블릿 24px / PC 26px */
 const SECTION_TITLE = "text-[20px] font-black leading-snug tracking-tight text-brand-black break-keep md:text-[24px] lg:text-[26px]";
 /** 본문 글자 — 모바일 14px / 태블릿·PC 15px, 줄 간격 1.7 */
 const BODY_TEXT = "text-[14px] leading-[1.7] md:text-[15px]";
 const DEFAULT_IMAGE = "/images/party_card_default_banner.jpg";
+/** 소개팅 회차 공통 사진 — 실제 매장에서 찍은 현장스케치(얼굴 흐림 처리). 관리자가 올린 상단이미지 대신 쓴다 (2026-12-30 대표 결정) */
+const VENUE_IMAGE = "/images/venue_rotation.webp";
 
 /** 앵커 이동 때 섹션 제목과 sticky 탭 사이에 남길 여백(px) */
 const ANCHOR_GAP = 16;
@@ -447,7 +452,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
     setShowCartModal(true);
   };
 
-  // 참가하기 / 장바구니 버튼 상태 — 조건/비활성화 로직은 기존 그대로 (하단 고정 바에서만 쓴다)
+  // 참가하기 / 장바구니 버튼 상태 — 조건/비활성화 로직은 기존 그대로 (하단 고정 바와 PC 신청 상자가 함께 쓴다)
   const ctaState: PartyCtaState = (() => {
     const userGender = profile?.gender;
     const userSideFull =
@@ -484,25 +489,13 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   //   위 maleAmt·femaleAmt·price 는 정가(basePriceForGender 와 같은 값), 할인가는 결제 금액(priceForGender)과 같은 규칙
   const discountRate = partyHasDiscount(detailItem) ? (detailItem.discountRate ?? 0) : 0;
 
-  // 하단 바 — 일시 "10월 17일(토) 15:00"(참가 구성 파티는 첫 회차 시작), 장소 = 짧은 장소명 → 지역 태그("기타" 제외) → 생략
-  const barTime = (() => {
-    const raw = stock.hasOptions ? (stock.sessions[0]?.startTime ?? "") : detailItem.dateString;
-    const m = /(\d{1,2}):(\d{2})/.exec(raw);
-    return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
-  })();
-  const barWhen = [partyShortDate(detailItem), barTime].filter(Boolean).join(" ");
-  const barPlace = detailItem.locationShort?.trim()
-    || (detailItem.locationTag && detailItem.locationTag !== "기타" ? detailItem.locationTag : "");
-  const barFee: BarFee = stock.hasOptions && detailItem.options
-    ? { kind: "from", price: optionsMinPrice(detailItem.options) }
-    : hasSplit ? { kind: "split", male: maleAmt, female: femaleAmt, discountRate } : { kind: "single", price: detailItem.price, discountRate };
-
-  // 로그인 전 안내창의 참가비 — 실제 결제 금액(할인 적용). 참가 구성 파티는 고른 항목, 고르기 전이면 가장 낮은 가격부터
-  const gateFees: { label: string; amount: number; suffix?: string }[] = selectedOption
+  // 짧은 일시·장소·참가비 — 신청 상자·하단 바·로그인 전 안내창 공통 (app/lib/partySummary.ts)
+  const whenText = partyWhenText(detailItem);
+  const placeText = partyPlaceText(detailItem);
+  // 로그인 전 안내창의 참가비 — 실제 결제 금액(할인 적용). 참가 구성 파티에서 항목을 골랐으면 그 항목 가격
+  const gateFees = selectedOption
     ? [{ label: "남성", amount: selectedOption.priceMale }, { label: "여성", amount: selectedOption.priceFemale }]
-    : barFee.kind === "from" ? [{ label: "참가비", amount: barFee.price, suffix: "부터" }]
-    : barFee.kind === "split" ? [{ label: "남성", amount: discountedPrice(maleAmt, discountRate) }, { label: "여성", amount: discountedPrice(femaleAmt, discountRate) }]
-    : [{ label: "참가비", amount: discountedPrice(detailItem.price, discountRate) }];
+    : partyFees(detailItem);
 
   // 성별 자리 현황 — 머리 카드·명단 상태 문구. 참가 구성 파티는 회차 자리를 모두 더한다(1부+2부 신청은 두 자리)
   const seatsOf = (g: "male" | "female"): GenderSeats => {
@@ -535,66 +528,19 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
     return ams === "싱글" ? "single" : tg === "돌싱" || ams === "돌싱" ? "divorced" : null;
   })();
 
-  // 이미지 오른쪽 아래 인원 표시 — 누르면 실시간 참가자 명단으로 (C-1)
-  const pillCls = "inline-flex items-center rounded-full bg-white/95 font-bold shadow-md text-[12px] max-[359px]:text-[11px] md:text-[14px] lg:text-[15px]";
-  const pillIcon = "size-3 flex-shrink-0 max-[359px]:size-2.5 md:size-3.5";
-  const genderCount = (seats: GenderSeats, label: string) => seats.full ? `${label} 마감` : `${label} ${seats.booked}/${seats.cap}`;
-  const countsPill = stock.hasOptions ? (
-    // 참가 구성 파티 — 회차별 남/여 인원/정원 (명세 8-1)
-    <button
-      type="button"
-      onClick={() => scrollToSection("participants")}
-      aria-label="실시간 참가자 명단 보기"
-      className={`${pillCls} flex-wrap justify-end gap-x-3 gap-y-0.5 rounded-2xl px-2.5 py-1 md:px-3 md:py-1.5`}
-      data-testid="session-counts"
-    >
-      {stock.sessions.map(s => (
-        <span key={s.id} className="inline-flex items-center gap-1 whitespace-nowrap" data-testid="session-count">
-          <UsersIcon className={`${pillIcon} text-gray-500`} aria-hidden />
-          <span className="text-brand-black">{s.name}</span>
-          <span className="text-male">남 {s.maleBooked ?? 0}/{s.maleStock}</span>
-          <span className="text-gray-400">·</span>
-          <span className="text-female">여 {s.femaleBooked ?? 0}/{s.femaleStock}</span>
-        </span>
-      ))}
-    </button>
-  ) : (
-    <button
-      type="button"
-      onClick={() => scrollToSection("participants")}
-      aria-label="실시간 참가자 명단 보기"
-      className={`${pillCls} gap-2 px-2.5 py-1 md:gap-2.5 md:px-3.5 md:py-1.5`}
-      data-testid="counts-pill"
-    >
-      <span className="inline-flex items-center gap-1 whitespace-nowrap text-male">
-        <UsersIcon className={pillIcon} aria-hidden />{genderCount(maleSeats, "남성")}
-      </span>
-      <span className="inline-flex items-center gap-1 whitespace-nowrap text-female">
-        <UsersIcon className={pillIcon} aria-hidden />{genderCount(femaleSeats, "여성")}
-      </span>
-    </button>
-  );
-  // 참가 구성 파티 + 납작한 대표이미지(상단이미지 없음) — 모바일은 회차 표시를 이미지 바로 아래에 (왼쪽 위 배지와 겹치지 않게)
-  const pillBelowOnMobile = stock.hasOptions && !detailItem.heroImageUrl;
+  const amountCls = "text-[20px] font-black tracking-[-0.3px] tabular-nums";
+  const discountAmtCls = "whitespace-nowrap text-[20px] font-black leading-none tracking-[-0.3px] tabular-nums text-discount";
 
-  // 정보 패널 한 줄 — 아이콘 원 + (태블릿·PC만) 회색 라벨 + 값. 모바일 라벨은 화면 낭독기에만
-  const infoRow = (key: string, icon: ReactNode, label: string, value: ReactNode, testId?: string) => (
-    <div key={key} className="flex items-center gap-3 py-[11px] md:gap-4 md:py-[15px]" data-testid={testId}>
-      <dt className="flex flex-shrink-0 items-center gap-4">
-        <span className="flex size-7 flex-shrink-0 items-center justify-center rounded-full bg-brand-point/15 text-brand-point-ink md:size-[34px]" aria-hidden>
-          {icon}
-        </span>
-        <span className="text-[14px] font-medium text-gray-500 max-md:sr-only md:w-[52px]">{label}</span>
-      </dt>
-      <dd className="min-w-0 flex-1">{value}</dd>
-    </div>
-  );
-  const plainValue = "block truncate text-[14px] font-bold tracking-[-0.2px] text-brand-black max-[359px]:text-[13px] md:text-[16px] md:tracking-normal";
-  const dateValue = "block truncate text-[16px] font-black tracking-[-0.3px] text-brand-black max-[359px]:text-[15px] md:text-[19px] lg:text-[20px]";
-  const amountCls = "text-[18px] font-black tracking-[-0.3px] tabular-nums max-[359px]:text-[16px] md:text-[22px] lg:text-[24px]";
-  // 할인가 — 모바일 18px(360px 미만 16px), md 이상 22px(lg 도 22px)
-  const discountAmtCls = "whitespace-nowrap text-[18px] font-black leading-none tracking-[-0.3px] tabular-nums text-discount max-[359px]:text-[16px] md:text-[22px]";
-  const iconCls = "size-3.5 md:size-4";
+  // 모집 상태 — 취소·종료·마감이 먼저, 모집 중이면 마감임박·한쪽 성별 마감도 함께. 인원 숫자는 여기에 적지 않는다 (PR 8)
+  const statusBadges: { label: string; cls: string }[] = isCancelled ? [{ label: "취소됨", cls: "bg-gray-900 text-white" }]
+    : isExpired ? [{ label: "모집종료", cls: "bg-gray-200 text-gray-700" }]
+    : stock.allFull ? [{ label: "마감", cls: "bg-gray-900 text-white" }]
+    : [
+        stock.nearlyFull ? { label: "마감임박", cls: "bg-danger text-white" } : { label: "모집 중", cls: "bg-brand-point text-black" },
+        ...(stock.maleFull ? [{ label: "남성 마감", cls: "bg-gray-200 text-gray-700" }] : []),
+        ...(stock.femaleFull ? [{ label: "여성 마감", cls: "bg-gray-200 text-gray-700" }] : []),
+      ];
+  const stepTitles = (applyView?.steps ?? guide?.steps ?? []).map(t => t.title);
 
   // 진행방식 "소요 시간" — 행 이름의 "8 : 8" 이 이 파티 정원(남:여)과 같으면 "이번 파티"
   const isThisPartyRow = (label: string) => {
@@ -812,8 +758,8 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const shownTabs = ANCHOR_TABS.filter(t => blocks.some(b => b.key === (t.id === "apply-guide" ? "apply" : t.id)));
 
   return (
-    // 하단 고정 바 높이(모바일 68 / 태블릿 76 / PC 88px + 위 테두리 1px + 아이폰 홈 표시줄)만큼 아래 여백 — 마지막 내용·푸터가 바에 가리지 않게
-    <div className="flex min-h-screen flex-col pb-[calc(69px_+_env(safe-area-inset-bottom))] text-brand-black selection:bg-brand-point selection:text-white md:pb-[calc(77px_+_env(safe-area-inset-bottom))] lg:pb-[calc(89px_+_env(safe-area-inset-bottom))]">
+    // 하단 고정 바 높이(모바일 68 / 태블릿 76px + 위 테두리 1px + 아이폰 홈 표시줄)만큼 아래 여백 — 마지막 내용·푸터가 바에 가리지 않게. PC 는 바가 없다(신청 상자)
+    <div className="flex min-h-screen flex-col pb-[calc(69px_+_env(safe-area-inset-bottom))] text-brand-black selection:bg-brand-point selection:text-white md:pb-[calc(77px_+_env(safe-area-inset-bottom))] lg:pb-0">
       <Header />
 
       <main className="flex-1 bg-white">
@@ -824,8 +770,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
           transition={{ duration: 0.5 }}
           className="pb-16 pt-3 md:pb-20 md:pt-8 lg:pb-24 lg:pt-10"
         >
-          {/* ── 상단: 상단이미지 → 제목·소개 → 정보 패널 → 사전 승인제 한 줄 → 참가 항목 선택 → 소개글 (E-1, 가운데 한 단) ── */}
-          <div className={CONTAINER}>
+          <div className={PAGE_GRID}>
+            {/* ── 사진 — PC 왼쪽 단 맨 위 ── */}
+            <div className="lg:col-start-1 lg:row-start-1">
             {/* 이전 화면으로 — 사이트 안에서 들어왔으면 뒤로가기(메인 일정·파티 카드는 그때 화면을 되살림, app/HomeClient.tsx),
                  바로 들어왔으면(이전 화면이 사이트 밖) 예전처럼 메인 파티 목록으로 */}
             <Link
@@ -840,91 +787,71 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
               <ArrowLeft size={18} /> 이전으로 돌아가기
             </Link>
 
-            {/* 상단이미지 — 관리자 "상단이미지"(heroImageUrl, 16:9) 우선. 없으면 "대표이미지"(imageUrl, 파티 카드 이미지)를 자르지 않고 원본 비율, 둘 다 없으면 공통 기본 배너(원본 비율) */}
-            <div className="relative overflow-hidden rounded-2xl bg-gray-100">
-              {detailItem.heroImageUrl ? (
+            {/* 소개팅은 실제 매장 사진(공통), 솔로파티는 관리자 상단이미지(16:9) → 대표이미지 → 기본 배너 */}
+            <div className="overflow-hidden rounded-2xl bg-gray-100">
+              {partyType === "matching" ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={VENUE_IMAGE} alt="어울림 로테이션 소개팅 현장 사진" width={1200} height={675} onLoad={jumpToPendingHash} className="block aspect-[5/2] w-full object-cover object-[50%_75%] md:aspect-video md:object-center" data-testid="party-venue-image" />
+              ) : detailItem.heroImageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={detailItem.heroImageUrl} alt={detailItem.title} onLoad={jumpToPendingHash} className="block aspect-video w-full object-cover" data-testid="party-hero-image" />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={detailItem.imageUrl || DEFAULT_IMAGE} alt={detailItem.title} onLoad={jumpToPendingHash} className="block h-auto w-full max-w-full" data-testid="party-main-image" />
               )}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-              {/* 상태 배지 — 우선순위: 행사일 경과(모집종료) > 정원 만석(모집마감) > 모집중 (기존 로직 그대로).
-                   파티 종류 배지(매칭파티/솔로파티)는 2026-10-25 사용자 요청으로 뺐다 */}
-              {(() => {
-                const status: "cancelled" | "ended" | "full" | "open" =
-                  isCancelled ? "cancelled" : isExpired ? "ended" : stock.allFull ? "full" : "open";
-                const badge = {
-                  cancelled: { label: "취소됨", cls: "bg-gray-900 text-white" },
-                  ended: { label: "모집종료", cls: "bg-danger text-white" },
-                  full:  { label: "모집마감", cls: "bg-gray-300 text-black" },
-                  open:  { label: "모집중",   cls: "bg-brand-point text-black" },
-                }[status];
-                return (
-                  <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5 md:left-4 md:top-4 md:gap-2">
-                    <div className={`rounded-full px-3 py-1 text-xs font-bold shadow-xl md:px-4 md:py-1.5 md:text-sm ${badge.cls}`}>
-                      {badge.label}
-                    </div>
-                  </div>
-                );
-              })()}
-              {/* 남녀 인원 — 이미지 오른쪽 아래 (누르면 실시간 참가자 명단으로) */}
-              <div className={`absolute bottom-3 left-3 right-3 z-10 flex justify-end md:bottom-4 md:left-4 md:right-4 ${pillBelowOnMobile ? "max-md:hidden" : ""}`}>
-                {countsPill}
-              </div>
             </div>
-            {pillBelowOnMobile && (
-              <div className="mt-2 flex justify-end md:hidden" data-testid="session-counts-mobile">{countsPill}</div>
-            )}
+            </div>
 
-            {/* 제목 + 한 줄 소개 — 관리자가 등록한 소개(description) 우선, 없으면 기본 카피 (가운데 정렬) */}
-            <h1 className="mt-5 text-center text-[24px] font-black leading-snug tracking-tight break-keep md:mt-7 md:text-[30px] lg:text-[36px]">{detailItem.title}</h1>
-            <p className="mt-2 text-center text-[13px] font-medium leading-relaxed text-gray-500 whitespace-pre-line break-keep md:text-[15px]">
-              {detailItem.description?.trim()
-                ? detailItem.description
-                : "단순한 만남을 넘어 감성을 향유하는 시간.\n어울림이 큐레이션한 프리미엄 네트워킹에 초대합니다."}
-            </p>
+            {/* ── 신청 상자 — 모바일은 사진 바로 아래, PC 는 오른쪽 단에서 스크롤을 따라온다 ── */}
+            <div className="mt-4 md:mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
+              <section aria-label="신청 정보" className="rounded-2xl border border-gray-200 bg-white lg:sticky lg:top-[113px] lg:flex lg:max-h-[calc(100dvh-129px)] lg:flex-col lg:shadow-[0_6px_24px_rgba(0,0,0,0.06)]" data-testid="apply-box">
+                <div className="px-4 py-5 md:px-6 md:py-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-5 lg:py-5">
+                  <div className="flex flex-wrap items-center gap-1.5" data-testid="recruit-status">
+                    {statusBadges.map(b => (
+                      <span key={b.label} className={`rounded-full px-3 py-1 text-[13px] font-bold leading-snug ${b.cls}`}>{b.label}</span>
+                    ))}
+                  </div>
+                  <h1 className="mt-2.5 text-[28px] font-black leading-tight tracking-tight text-brand-black break-keep max-[359px]:text-[25px] md:text-[32px] lg:text-[28px]">{whenText}</h1>
+                  {stock.hasOptions && (
+                    <p className="mt-1 text-[14px] font-bold text-gray-600 break-keep" data-testid="session-timetable">
+                      {stock.sessions.map(s => `${s.name} ${s.startTime}`).join(" · ")}
+                    </p>
+                  )}
+                  <p className="mt-1.5 text-[15px] font-bold leading-snug text-gray-800 break-keep" data-testid="party-summary">
+                    {[partyKindText(detailItem), partyTargetText(detailItem), placeText].filter(Boolean).join(" · ")}
+                  </p>
+                  {detailItem.location && (
+                    <p className="mt-1.5 flex items-start gap-1 text-[13px] leading-snug text-gray-500 break-keep">
+                      <MapPin className="mt-px size-3.5 flex-shrink-0" aria-hidden />{detailItem.location}
+                    </p>
+                  )}
 
-            {/* 핵심정보 — 정보 패널 (C-3): 일시·장소·대상·참가비 한 줄씩 */}
-            <dl className="mt-5 divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white px-4 md:mt-7 md:rounded-[20px] md:px-6" data-testid="party-info-panel">
-              {infoRow("date", <CalendarDays className={iconCls} />, "일시", stock.hasOptions ? (
-                // 참가 구성 파티 — 날짜 + 회차 시간표 ("1부 19:00 · 2부 21:30")
-                <>
-                  <span className={dateValue}>{dateOnly(detailItem.dateString)}</span>
-                  <span className="mt-0.5 block text-[13px] font-bold text-gray-600 break-keep md:text-[14px]" data-testid="session-timetable">
-                    {stock.sessions.map(s => `${s.name} ${s.startTime}`).join(" · ")}
-                  </span>
-                </>
-              ) : <span className={dateValue} title={detailItem.dateString}>{detailItem.dateString}</span>)}
-              {infoRow("place", <MapPin className={iconCls} />, "장소", <span className={plainValue} title={detailItem.location}>{detailItem.location}</span>)}
-              {infoRow("target", <UserRound className={iconCls} />, "대상", <span className={plainValue} title={detailItem.target}>{detailItem.target}</span>)}
-              {infoRow("price", <span className="text-[13px] font-black leading-none md:text-[15px]">₩</span>, "참가비", stock.hasOptions ? (
+                  {/* 참가비 — 남녀. 할인 파티는 정가 화살표 + 할인가 + 배지 */}
+                  <div className="mt-4 border-t border-gray-200 pt-4" data-testid="party-fee">
+                    <h2 className="sr-only">참가비</h2>
+                    {stock.hasOptions ? (
                 // 참가 구성 파티 — 항목별 남/여 가격
                 <ul className="space-y-1" data-testid="option-prices">
                   {stock.options.map(o => (
                     <li key={o.id} className="flex flex-wrap items-baseline justify-between gap-x-2">
-                      <span className="text-[13px] font-bold break-keep md:text-[15px]">{o.name}</span>
+                      <span className="text-[14px] font-bold break-keep">{o.name}</span>
                       <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
                         <span className="text-[12px] font-bold text-male">남성</span>
-                        <span className="text-[15px] font-black md:text-[18px]">₩{o.priceMale.toLocaleString()}</span>
+                        <span className="text-[15px] font-black">₩{o.priceMale.toLocaleString()}</span>
                         <span className="font-normal text-gray-300">/</span>
                         <span className="text-[12px] font-bold text-female">여성</span>
-                        <span className="text-[15px] font-black md:text-[18px]">₩{o.priceFemale.toLocaleString()}</span>
+                        <span className="text-[15px] font-black">₩{o.priceFemale.toLocaleString()}</span>
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : discountRate > 0 && hasSplit ? (
-                // 할인 — 모바일: [성별 | 정가→ | 할인가 | 배지] 남·여 한 줄씩 / md 이상: [남성 묶음] │ [여성 묶음]
-                <>
-                  {/* 모바일 — 남·여 줄마다 배지(2026-10-26 사용자 요청). 줄바꿈하지 않고, 패널이 좁으면(320px 폰·10만 원 이상 금액)
-                       FitWidth 가 줄 전체를 조금 작게 줄여 패널 안에 넣는다. 360px·69,000원은 원래 크기 그대로 들어간다 */}
-                  <FitWidth className="md:hidden" testId="discount-price-mobile">
-                    <div className="grid grid-cols-[auto_auto_auto_auto] items-center justify-start gap-x-[5px] gap-y-[5px]">
+                // 할인 — [성별 | 정가→ | 할인가 | 배지] 남·여 한 줄씩. 좁으면 FitWidth 가 줄 전체를 조금 줄여 넣는다
+                  <FitWidth testId="discount-price">
+                    <div className="grid grid-cols-[auto_auto_auto_auto] items-center justify-start gap-x-1.5 gap-y-1.5">
                       {([["남성", "text-male", maleAmt], ["여성", "text-female", femaleAmt]] as const).map(([g, cls, amt]) => (
                         <Fragment key={g}>
-                          <span className={`text-[12px] font-bold ${cls}`}>{g}</span>
+                          <span className={`text-[13px] font-bold ${cls}`}>{g}</span>
                           <DiscountArrow price={amt} />
                           <span className={discountAmtCls}>₩{discountedPrice(amt, discountRate).toLocaleString()}</span>
                           <DiscountBadge rate={discountRate} />
@@ -932,19 +859,6 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                       ))}
                     </div>
                   </FitWidth>
-                  {/* 세로 구분선(1px × 26px)은 여성 묶음 왼쪽 간격 가운데에 그린다 — 폭이 좁아 여성 묶음이 다음 줄로 내려가면
-                       구분선이 상자 왼쪽 밖으로 나가 overflow-hidden 에 가려진다 (윗줄 끝에 구분선만 남지 않게) */}
-                  <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 overflow-hidden py-0.5 md:flex" data-testid="discount-price">
-                    {([["남성", "text-male", maleAmt], ["여성", "text-female", femaleAmt]] as const).map(([g, cls, amt], i) => (
-                      <span key={g} className={`inline-flex items-center gap-[7px] ${i > 0 ? "relative before:absolute before:left-[-8.5px] before:top-1/2 before:h-[26px] before:w-px before:-translate-y-1/2 before:bg-gray-200" : ""}`}>
-                        <span className={`text-[13px] font-bold ${cls}`}>{g}</span>
-                        <DiscountArrow price={amt} />
-                        <span className={discountAmtCls}>₩{discountedPrice(amt, discountRate).toLocaleString()}</span>
-                        <DiscountBadge rate={discountRate} />
-                      </span>
-                    ))}
-                  </div>
-                </>
               ) : discountRate > 0 ? (
                 <span className="flex flex-wrap items-center gap-x-[6px] gap-y-1 md:gap-x-[7px]" data-testid="discount-price">
                   <DiscountArrow price={detailItem.price} />
@@ -952,43 +866,90 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                   <DiscountBadge rate={discountRate} />
                 </span>
               ) : hasSplit ? (
-                <span className="flex flex-nowrap items-baseline gap-x-1.5 gap-y-0.5 md:flex-wrap md:gap-x-2">
+                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                   <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                    <span className="text-[12px] font-bold text-male md:text-[13px]">남성</span>
+                    <span className="text-[12px] font-bold text-male">남성</span>
                     <span className={amountCls}>₩{maleAmt.toLocaleString()}</span>
                   </span>
-                  <span className="font-normal text-gray-300">/</span>
                   <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                    <span className="text-[12px] font-bold text-female md:text-[13px]">여성</span>
+                    <span className="text-[12px] font-bold text-female">여성</span>
                     <span className={amountCls}>₩{femaleAmt.toLocaleString()}</span>
                   </span>
                 </span>
               ) : (
                 <span className={amountCls}>₩{detailItem.price.toLocaleString()}</span>
-              ))}
-            </dl>
-            {/* 참가 자격이 맞지 않는 로그인 회원 — 사유 (나이 때문이면 현재 나이) */}
-            {isLoggedIn && !eligibility.ok && (
-              <p className="mt-2 px-1 text-[13px] font-bold text-red-600" data-testid="eligibility-message">
-                {eligibility.message}
-                {userAge !== null && eligibility.reason === "ageOutOfRange" && ` (현재 만 ${userAge}세)`}
-              </p>
-            )}
+              )}
+                  </div>
 
-            {/* 취소된 파티 — 신청 불가 안내 (docs/specs/party-recruit-close-cancel.md 3장) */}
-            {isCancelled && (
-              <p role="status" className="mt-3 flex items-center gap-2 rounded-xl border border-gray-300 bg-gray-100 px-4 py-3 text-[13px] font-bold text-gray-800 break-keep md:text-[15px]" data-testid="party-cancelled-notice">
-                <Ban className="size-4 flex-shrink-0" aria-hidden />
-                주최측 사정으로 취소된 파티입니다.
-              </p>
-            )}
-            {/* 자동 마감 안내 — 신청을 받을 수 있는 파티에만 (명세 3장) */}
-            {!isExpired && (
-              <p className="mt-3 flex items-center gap-2 px-1 text-[13px] font-bold text-gray-600 break-keep md:text-sm" data-testid="auto-close-notice">
-                <Clock className="size-4 flex-shrink-0 text-brand-point-ink" aria-hidden />
-                {autoCloseNotice}
-              </p>
-            )}
+                  {/* 환불 안내 — 신청을 받을 수 있는 파티에만. 시각을 알기 전(정적 HTML)에는 자리만 잡아 둔다 */}
+                  {!isExpired && (now
+                    ? <RefundNotice calendarDate={detailItem.calendarDate} now={now} className="mt-4" />
+                    : <div className="mt-4 h-[72px]" aria-hidden />)}
+
+                  {/* 신청 순서 — 아래 "참가 신청 방법"의 단계 제목. 저장된 안내를 받기 전에는 자리만 잡아 둔다 */}
+                  {!isCancelled && stepTitles.length > 0 && (
+                    <div className={`mt-4 ${applyView ? "" : "invisible"}`} data-testid="apply-steps">
+                      <h2 className="text-[13px] font-bold text-gray-500">신청 순서</h2>
+                      <ol className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-bold leading-snug text-gray-800">
+                        {stepTitles.map((t, i) => (
+                          <li key={i} className="flex items-center gap-1.5">
+                            <span className="break-keep">{t}</span>
+                            {i < stepTitles.length - 1 && <span className="font-normal text-gray-400" aria-hidden>›</span>}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  {/* 참가 자격이 맞지 않는 로그인 회원 — 사유 (나이 때문이면 현재 나이) */}
+                  {isLoggedIn && !eligibility.ok && (
+                    <p className="mt-3 text-[13px] font-bold text-red-600" data-testid="eligibility-message">
+                      {eligibility.message}
+                      {userAge !== null && eligibility.reason === "ageOutOfRange" && ` (현재 만 ${userAge}세)`}
+                    </p>
+                  )}
+                  {/* 취소된 파티 — 신청 불가 안내 (docs/specs/party-recruit-close-cancel.md 3장) */}
+                  {isCancelled && (
+                    <p role="status" className="mt-3 flex items-center gap-2 rounded-xl border border-gray-300 bg-gray-100 px-4 py-3 text-[13px] font-bold text-gray-800 break-keep" data-testid="party-cancelled-notice">
+                      <Ban className="size-4 flex-shrink-0" aria-hidden />
+                      주최측 사정으로 취소된 파티입니다.
+                    </p>
+                  )}
+                  {/* 자동 마감 안내 — 신청을 받을 수 있는 파티에만 (명세 3장) */}
+                  {!isExpired && (
+                    <p className="mt-3 flex items-start gap-1.5 text-[13px] leading-snug text-gray-600 break-keep" data-testid="auto-close-notice">
+                      <Clock className="mt-px size-3.5 flex-shrink-0 text-brand-point-ink" aria-hidden />
+                      {autoCloseNotice}
+                    </p>
+                  )}
+                  {/* 참가 항목 선택 — 참가 구성 파티만, 모집 중일 때 (명세 8-1) */}
+                  {stock.hasOptions && !isExpired && (
+                    <div className="mt-5">
+                      <PartyOptionPicker
+                        stock={stock}
+                        gender={isLoggedIn ? profile?.gender : null}
+                        selectedId={selectedOption?.id ?? null}
+                        onSelect={setSelectedOptionId}
+                      />
+                    </div>
+                  )}
+                </div>
+                {/* PC 신청 버튼 — 상자 안 맨 아래에 고정. 모바일·태블릿은 하단 고정 바를 쓴다 */}
+                <div className="hidden flex-shrink-0 border-t border-gray-200 p-4 lg:block">
+                  <PartyCtaButtons state={ctaState} onCheckout={handleCheckout} onAddToCart={handleAddToCart} layout="box" />
+                </div>
+              </section>
+            </div>
+
+            {/* ── 설명과 본문 — PC 왼쪽 단 ── */}
+            <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            {/* 파티 이름 + 관리자가 등록한 소개(description), 없으면 기본 카피 */}
+            <h2 className="mt-7 text-[20px] font-black leading-snug tracking-tight break-keep md:mt-8 md:text-[24px]">{detailItem.title}</h2>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-gray-600 whitespace-pre-line break-keep md:text-[15px]" data-testid="party-description">
+              {detailItem.description?.trim()
+                ? detailItem.description
+                : "단순한 만남을 넘어 감성을 향유하는 시간.\n어울림이 큐레이션한 프리미엄 네트워킹에 초대합니다."}
+            </p>
 
             {/* 신청 전 꼭 확인해주세요 — 한 줄 요약 + 펼치기 (기본 접힘, 펼치면 저장 문구 전문). 본문이 비면 숨김 */}
             {beforeApplyView && beforeApplyView.segs.length > 0 && (
@@ -1022,18 +983,6 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
               </div>
             )}
 
-            {/* 참가 항목 선택 — 참가 구성 파티만, 모집 중일 때 (명세 8-1) */}
-            {stock.hasOptions && !isExpired && (
-              <div className="mt-5 md:mt-6">
-                <PartyOptionPicker
-                  stock={stock}
-                  gender={isLoggedIn ? profile?.gender : null}
-                  selectedId={selectedOption?.id ?? null}
-                  onSelect={setSelectedOptionId}
-                />
-              </div>
-            )}
-
             {/* 소개글 — 앵커 탭 위 (D-3). 묶음이 0개면 영역 전체를 그리지 않는다. 본문은 글자 그대로(줄바꿈 유지) */}
             {shownDetail && shownDetail.about.sections.length > 0 && (
               <section className="mt-12 md:mt-14 lg:mt-16" data-testid="party-about">
@@ -1049,16 +998,15 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                 </div>
               </section>
             )}
-          </div>
 
-          {/* ── 앵커 탭 + 본문 — 탭은 화면 전체 폭 흰 띠, 헤더 바로 아래에 붙는다(헤더 높이 72+1 / PC 96+1px, Header.tsx) ── */}
+          {/* ── 앵커 탭 + 본문 — 탭은 모바일에서 화면 전체 폭 흰 띠(PC 는 왼쪽 단 폭), 헤더 바로 아래에 붙는다(헤더 높이 72+1 / PC 96+1px, Header.tsx) ── */}
           <div className="mt-10 md:mt-12">
             <nav
               ref={tabsRef}
               aria-label="상세 정보 바로가기"
-              className="sticky top-[73px] z-30 border-b border-gray-200 bg-white lg:top-[97px]"
+              className="sticky top-[73px] z-30 -mx-4 border-b border-gray-200 bg-white md:-mx-6 lg:top-[97px] lg:mx-0"
             >
-              <div className="mx-auto flex h-12 md:max-w-[768px] md:justify-center md:gap-8 md:px-6 lg:h-[52px] lg:max-w-[908px] lg:gap-10">
+              <div className="flex h-12 md:justify-center md:gap-8 md:px-6 lg:h-[52px] lg:justify-start lg:gap-8 lg:px-0">
                 {shownTabs.map(t => {
                   const active = activeTab === t.id;
                   return (
@@ -1080,7 +1028,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
               </div>
             </nav>
 
-            <div className={`${CONTAINER} pt-8 md:pt-10`}>
+            <div className="pt-8 md:pt-10">
               {blocks.map((b, i) => (
                 <div
                   key={b.key}
@@ -1091,13 +1039,15 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
               ))}
             </div>
           </div>
+            </div>
+          </div>
         </motion.div>
       </main>
 
       <Footer />
 
-      {/* 하단 고정 바 — 참가하기·장바구니는 여기서만 (C-7, E-2) */}
-      <PartyBottomBar title={detailItem.title} when={barWhen} place={barPlace} fee={barFee}>
+      {/* 하단 고정 바 — 모바일·태블릿의 참가하기·장바구니 (PC 는 신청 상자 안의 버튼) */}
+      <PartyBottomBar title={detailItem.title} when={whenText} place={placeText}>
         <PartyCtaButtons state={ctaState} onCheckout={handleCheckout} onAddToCart={handleAddToCart} />
       </PartyBottomBar>
 
@@ -1105,7 +1055,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
         inCart={!!cartLine} closingSoon={!!now && !!cartLine && recruitClosingSoon(detailItem, cartLine.optionId, now)} onClose={() => setPhotoGate(null)} />
 
       <LoginGateModal open={loginGateOpen && !isLoggedIn} from={`/party/${id}/`}
-        title={[detailItem.title, selectedOption?.name].filter(Boolean).join(" · ")} when={barWhen} place={barPlace} fees={gateFees}
+        title={[detailItem.title, selectedOption?.name].filter(Boolean).join(" · ")} when={whenText} place={placeText} fees={gateFees}
         calendarDate={detailItem.calendarDate} now={now} onClose={closeLoginGate} />
 
       {/* Cart confirmation modal */}
