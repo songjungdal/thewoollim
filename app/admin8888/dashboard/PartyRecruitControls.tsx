@@ -14,6 +14,7 @@ import {
   partyRecruitState, partyEventDate, kstHHMM, kstMMDD, normalizeRecruitMode, RECRUIT_CLOSE_BEFORE_MIN,
   type Party, type PartyRecruit,
 } from "../../lib/data";
+import { formatKSTDate } from "../../lib/datetime";
 import { broadcastPartiesUpdated } from "../../lib/useParties";
 import { useMinuteNow } from "../../lib/useMinuteNow";
 
@@ -133,7 +134,7 @@ export function RecruitButtons({ party, onChanged, compact = false }: { party: P
 // ─── 파티 취소 ───────────────────────────────────────────────────
 
 type Remaining = { email: string; name: string; bookingId: string; kind: "card" | "vbank_paid" | "vbank_pending"; amount: number; status: string };
-type ManualRefund = { email: string; name: string; phone: string; bookingId: string; amount: number; status: "pending" | "done"; doneAt: string; doneBy: string };
+type ManualRefund = { email: string; name: string; phone: string; bookingId: string; amount: number; status: "pending" | "done"; doneAt: string; doneBy: string; method: "vbank" | "toss"; tossOrderId: string; paidAt: string };
 type Preview = {
   party: { id: string; title: string; cancelled: boolean; cancelledAt: string | null; cancelReason: string | null; cancelSms: boolean };
   card: { count: number; amount: number };
@@ -145,8 +146,8 @@ type Preview = {
   remaining: Remaining[];
   manualRefunds: ManualRefund[];
 };
-type ResultRow = { email: string; name: string; bookingId: string; kind: Remaining["kind"]; amount: number; ok: boolean; error: string };
-type RunResult = { results: ResultRow[]; summary: { card: number; cardAmount: number; vbankPaid: number; vbankPaidAmount: number; vbankPending: number; failed: number } };
+type ResultRow = { email: string; name: string; bookingId: string; kind: Remaining["kind"]; amount: number; ok: boolean; error: string; tossManual: boolean };
+type RunResult = { results: ResultRow[]; summary: { card: number; cardAmount: number; vbankPaid: number; vbankPaidAmount: number; vbankPending: number; failed: number; tossManual: number; tossManualAmount: number } };
 
 const KIND_LABEL: Record<Remaining["kind"], string> = { card: "카드", vbank_paid: "무통장(입금 완료)", vbank_pending: "무통장(입금 대기)" };
 const won = (n: number) => `${n.toLocaleString()}원`;
@@ -157,8 +158,10 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
   const [loading, setLoading] = useState(false);
   const [reason, setReason] = useState("주최측 사정");
   const [sendSms, setSendSms] = useState(true);
+  const [tossManual, setTossManual] = useState(false);
   const [confirmTitle, setConfirmTitle] = useState("");
   const [running, setRunning] = useState(false);
+  const [marking, setMarking] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
   const cancelled = !!party.cancelledAt;
 
@@ -184,13 +187,21 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
     return () => { alive = false; };
   }, [cancelled, party.id]);
 
-  const run = async (action: "cancel_party" | "cancel_retry") => {
+  /** target: toss_manual 에서 예약 하나만 처리할 때. 없으면 남은 카드 예약 전부 */
+  const run = async (action: "cancel_party" | "cancel_retry" | "toss_manual", target?: Remaining) => {
     if (running) return;
+    if (action === "toss_manual") {
+      const sms = preview?.party.cancelSms ? "신청자에게 파티 취소 + 전액 환불 예정 문자가 나갑니다." : "파티를 취소할 때 문자 보내기를 껐으므로 문자는 나가지 않습니다.";
+      const who = target ? `${target.name || target.email} 님(${won(target.amount)})의 예약을` : "남은 카드 예약을 모두";
+      if (!confirm(`${who} 토스 직접 환불로 처리합니다.\n\n예약은 취소되고 환불할 목록에 남습니다. 실제 환불은 토스 상점관리자에서 직접 해야 합니다.\n${sms}`)) return;
+    }
     if (action === "cancel_retry" && !confirm("남은 예약의 환불·취소를 다시 시도합니다. 이미 처리된 예약은 건너뜁니다.")) return;
     setRunning(true);
     try {
       const d = await post(action === "cancel_party"
-        ? { action, partyId: party.id, reason: reason.trim(), sendSms, confirmTitle }
+        ? { action, partyId: party.id, reason: reason.trim(), sendSms, confirmTitle, tossManual }
+        : action === "toss_manual"
+        ? { action, partyId: party.id, ...(target ? { email: target.email, bookingId: target.bookingId } : { all: true }) }
         : { action, partyId: party.id });
       if (!d?.ok) { alert(d?.error || "파티 취소를 처리하지 못했습니다."); return; }
       setResult({ results: d.results ?? [], summary: d.summary });
@@ -205,9 +216,14 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
   };
 
   const markDone = async (m: ManualRefund) => {
-    if (!confirm(`${m.name || m.email} 님에게 ${won(m.amount)} 송금을 마쳤나요?\n은행에서 직접 송금한 뒤 눌러주세요.`)) return;
+    if (marking) return;
+    if (!confirm(m.method === "toss"
+      ? `${m.name || m.email} 님의 카드 결제 ${won(m.amount)}을 토스 상점관리자에서 취소했나요?\n토스에서 직접 환불한 뒤 눌러주세요.\n\n환불 완료 문자를 보냅니다.`
+      : `${m.name || m.email} 님에게 ${won(m.amount)} 송금을 마쳤나요?\n은행에서 직접 송금한 뒤 눌러주세요.`)) return;
+    setMarking(true);
     const d = await post({ action: "manual_refund_done", partyId: party.id, email: m.email, bookingId: m.bookingId }).catch(() => null);
-    if (!d?.ok) { alert(d?.error || "송금 완료로 표시하지 못했습니다."); return; }
+    setMarking(false);
+    if (!d?.ok) { alert(d?.error || "완료로 표시하지 못했습니다."); return; }
     await loadPreview();
   };
 
@@ -218,7 +234,7 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
     <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4" data-testid="cancel-result">
       <p className="text-sm font-black">처리 결과</p>
       <p className="mt-1 text-sm text-gray-700">
-        카드 환불 {result.summary.card}건({won(result.summary.cardAmount)}) · 무통장 송금 필요 {result.summary.vbankPaid}건({won(result.summary.vbankPaidAmount)}) · 입금 대기 취소 {result.summary.vbankPending}건 ·{" "}
+        카드 환불 {result.summary.card}건({won(result.summary.cardAmount)}) · {result.summary.tossManual > 0 && <>토스 직접 환불 필요 {result.summary.tossManual}건({won(result.summary.tossManualAmount)}) · </>}무통장 송금 필요 {result.summary.vbankPaid}건({won(result.summary.vbankPaidAmount)}) · 입금 대기 취소 {result.summary.vbankPending}건 ·{" "}
         <span className={result.summary.failed ? "font-black text-danger" : ""}>실패 {result.summary.failed}건</span>
       </p>
       {result.results.length > 0 && (
@@ -227,7 +243,7 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
             <li key={`${r.email}-${r.bookingId}`} className="flex flex-wrap items-center gap-x-2 py-1.5">
               <span className={`font-black ${r.ok ? "text-emerald-700" : "text-danger"}`}>{r.ok ? "성공" : "실패"}</span>
               <span className="font-bold">{r.name || r.email}</span>
-              <span className="text-gray-500">{KIND_LABEL[r.kind]} · {won(r.amount)}</span>
+              <span className="text-gray-500">{KIND_LABEL[r.kind]}{r.tossManual ? " · 토스 직접 환불" : ""} · {won(r.amount)}</span>
               {r.error && <span className="w-full text-gray-500 break-keep">{r.error}</span>}
             </li>
           ))}
@@ -239,6 +255,9 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
   // 취소된 파티 — 상태, 남은 처리, 무통장 환불 송금 목록
   if (cancelled) {
     const pending = preview?.remaining ?? [];
+    const pendingCards = pending.filter(r => r.kind === "card" && r.amount > 0);
+    const manuals = preview?.manualRefunds ?? [];
+    const tossWaiting = manuals.filter(m => m.method === "toss" && m.status === "pending");
     return (
       <section className="rounded-2xl border-2 border-gray-900 bg-gray-50 p-4 md:p-5" data-testid="party-cancelled-panel">
         <h4 className="flex items-center gap-2 font-black text-base"><Ban size={16} /> 취소된 파티</h4>
@@ -248,8 +267,27 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
         {pending.length > 0 ? (
           <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3">
             <p className="text-sm font-black text-danger">아직 처리되지 않은 예약 {pending.length}건</p>
-            <ul className="mt-1 text-xs text-gray-700 space-y-0.5">
-              {pending.map(r => <li key={`${r.email}-${r.bookingId}`}>{r.name || r.email} · {KIND_LABEL[r.kind]} · {won(r.amount)}</li>)}
+            {pendingCards.length > 0 && (
+              <>
+                <p className="mt-1 text-xs text-gray-700 break-keep">토스 취소 한도 때문에 카드 환불이 안 되면 토스 직접 환불로 처리하세요. 예약을 취소하고 안내한 뒤, 환불은 토스 상점관리자에서 직접 합니다.</p>
+                <button type="button" onClick={() => run("toss_manual")} disabled={running} data-testid="toss-manual-all"
+                  className="mt-2 rounded-lg bg-danger px-3 py-2 text-sm font-bold text-white hover:brightness-95 disabled:opacity-50 min-h-11 md:min-h-0">
+                  실패 건 모두 토스 직접 환불로 처리
+                </button>
+              </>
+            )}
+            <ul className="mt-2 divide-y divide-red-100 text-xs text-gray-700">
+              {pending.map(r => (
+                <li key={`${r.email}-${r.bookingId}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
+                  <span>{r.name || r.email} · {KIND_LABEL[r.kind]} · {won(r.amount)}</span>
+                  {r.kind === "card" && r.amount > 0 && (
+                    <button type="button" onClick={() => run("toss_manual", r)} disabled={running} data-testid="toss-manual-one"
+                      className="ml-auto rounded-lg border border-danger bg-white px-2.5 py-1 font-bold text-danger hover:bg-red-100 disabled:opacity-50 min-h-11 md:min-h-0">
+                      토스 직접 환불로 처리
+                    </button>
+                  )}
+                </li>
+              ))}
             </ul>
             <button type="button" onClick={() => run("cancel_retry")} disabled={running} data-testid="cancel-retry"
               className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-danger bg-white px-3 py-2 text-sm font-bold text-danger hover:bg-red-100 disabled:opacity-50 min-h-11 md:min-h-0">
@@ -257,29 +295,41 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
             </button>
           </div>
         ) : preview && (
-          <p className="mt-3 text-sm font-bold text-emerald-700">모든 예약의 취소·환불 처리가 끝났습니다.</p>
+          <p className="mt-3 text-sm font-bold text-emerald-700">
+            {manuals.some(m => m.status === "pending") ? "모든 예약을 취소했습니다. 아래 직접 환불이 남아 있습니다." : "모든 예약의 취소·환불 처리가 끝났습니다."}
+          </p>
         )}
         {resultView}
         <div className="mt-4">
-          <p className="text-sm font-black">무통장 환불 송금</p>
-          {(preview?.manualRefunds.length ?? 0) === 0 ? (
-            <p className="mt-1 text-xs text-gray-500">송금할 무통장 환불이 없습니다.</p>
+          <p className="text-sm font-black">직접 환불 목록</p>
+          {tossWaiting.length > 0 && (
+            <p className="mt-1 text-sm font-bold text-danger" data-testid="toss-manual-waiting">
+              토스 직접 환불 대기 {tossWaiting.length}건 · ₩{tossWaiting.reduce((n, m) => n + m.amount, 0).toLocaleString()}
+            </p>
+          )}
+          {manuals.length === 0 ? (
+            <p className="mt-1 text-xs text-gray-500">직접 환불하거나 송금할 예약이 없습니다.</p>
           ) : (
             <ul className="mt-2 divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white" data-testid="manual-refund-list">
-              {preview!.manualRefunds.map(m => (
+              {manuals.map(m => (
                 <li key={`${m.email}-${m.bookingId}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
                   <span className="font-black">{m.name || "-"}</span>
                   <span className="text-gray-600 tabular-nums">{m.phone || "-"}</span>
                   <span className="font-bold tabular-nums">{won(m.amount)}</span>
+                  <span className="text-xs text-gray-500 break-all">
+                    {m.method === "toss"
+                      ? <>카드 · 결제일 {formatKSTDate(m.paidAt)} · 토스 주문번호 <span className="select-all font-mono text-gray-700">{m.tossOrderId || "-"}</span></>
+                      : "무통장"}
+                  </span>
                   <span className="ml-auto flex items-center gap-2">
                     {m.status === "done" ? (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">송금 완료</span>
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">{m.method === "toss" ? "토스 환불 완료" : "송금 완료"}</span>
                     ) : (
                       <>
-                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-danger">송금 필요</span>
-                        <button type="button" onClick={() => markDone(m)} data-testid="manual-refund-done"
-                          className="rounded-lg bg-brand-black px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-point hover:text-black min-h-11 md:min-h-0">
-                          송금 완료
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-danger">{m.method === "toss" ? "토스 환불 필요" : "송금 필요"}</span>
+                        <button type="button" onClick={() => markDone(m)} disabled={marking} data-testid="manual-refund-done"
+                          className="disabled:opacity-50 rounded-lg bg-brand-black px-2.5 py-1 text-xs font-bold text-white hover:bg-brand-point hover:text-black min-h-11 md:min-h-0">
+                          {m.method === "toss" ? "토스 환불 완료" : "송금 완료"}
                         </button>
                       </>
                     )}
@@ -299,7 +349,7 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
       <p className="mt-1 text-sm text-gray-600 break-keep">
         파티를 취소하고 신청자 전원에게 전액 환불합니다. 카드 결제는 토스에서 자동으로 취소되고, 무통장 입금은 관리자가 직접 송금합니다. 되돌릴 수 없습니다.
       </p>
-      <button type="button" onClick={() => { setOpen(true); setResult(null); setConfirmTitle(""); loadPreview(); }}
+      <button type="button" onClick={() => { setOpen(true); setResult(null); setConfirmTitle(""); setTossManual(false); loadPreview(); }}
         className="mt-3 inline-flex items-center gap-1.5 rounded-lg border-2 border-danger bg-white px-4 py-2 text-sm font-black text-danger hover:bg-red-50 min-h-11 md:min-h-0" data-testid="party-cancel-open">
         <Ban size={14} /> 파티 취소
       </button>
@@ -318,7 +368,7 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
                 <p className="mt-3 text-sm text-gray-500">신청 현황을 불러오는 중…</p>
               ) : (
                 <ul className="mt-3 space-y-2 text-sm" data-testid="cancel-preview">
-                  <li className="rounded-xl bg-gray-50 px-3 py-2.5"><b>카드·간편결제 {preview.card.count}건 · 합계 {won(preview.card.amount)}</b><br /><span className="text-gray-600">→ 토스에서 자동 전액 취소</span></li>
+                  <li className="rounded-xl bg-gray-50 px-3 py-2.5"><b>카드·간편결제 {preview.card.count}건 · 합계 {won(preview.card.amount)}</b><br /><span className="text-gray-600">{tossManual ? "→ 토스 상점관리자에서 직접 환불 (자동 환불 안 됨)" : "→ 토스에서 자동 전액 취소"}</span></li>
                   <li className="rounded-xl bg-gray-50 px-3 py-2.5"><b>무통장 입금 완료 {preview.vbankPaid.count}건 · 합계 {won(preview.vbankPaid.amount)}</b><br /><span className="text-gray-600">→ 관리자가 직접 송금 (자동 환불 안 됨)</span></li>
                   <li className="rounded-xl bg-gray-50 px-3 py-2.5"><b>무통장 입금 대기 {preview.vbankPending.count}건</b><br /><span className="text-gray-600">→ 예약만 취소 (돈을 받지 않았으므로 환불 없음)</span></li>
                   <li className="rounded-xl bg-gray-50 px-3 py-2.5"><b>취소요청 진행 중 {preview.cancelRequested.count}건</b><br /><span className="text-gray-600">→ 전액 환불로 처리 (위 결제 수단별 방식)</span></li>
@@ -336,6 +386,10 @@ export function PartyCancelPanel({ party, onChanged }: { party: Party; onChanged
               <label className="mt-1 flex items-center gap-2 text-sm font-bold">
                 <input type="checkbox" checked={sendSms} onChange={e => setSendSms(e.target.checked)} className="h-4 w-4" aria-label="신청자에게 문자 보내기" />
                 신청자에게 문자 보내기
+              </label>
+              <label className="mt-2 flex items-start gap-2 text-sm font-bold">
+                <input type="checkbox" checked={tossManual} onChange={e => setTossManual(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" data-testid="toss-manual-check" />
+                <span className="break-keep">카드 환불은 토스 상점관리자에서 직접 처리 <span className="font-medium text-gray-500">(토스 자동 취소를 시도하지 않음)</span></span>
               </label>
 
               <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm">

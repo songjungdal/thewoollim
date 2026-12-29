@@ -1,7 +1,8 @@
 <?php
 /**
  * 파티 취소 안내 알리고 문자 (docs/specs/party-recruit-close-cancel.md 6-2 5번).
- *  - 호출 위치: api/admin/parties.php cancel_party / cancel_retry — 예약 하나를 취소 처리한 직후, 예약마다 1회
+ *  - 호출 위치: api/admin/parties.php cancel_party / cancel_retry / toss_manual — 예약 하나를 취소 처리한 직후, 예약마다 1회
+ *    / manual_refund_done — 토스 직접 환불을 마친 뒤 환불 완료 문자 1회 (docs/specs/party-cancel-toss-manual-refund.md 3-5)
  *  - 기존 문자 제외 규칙(isSmsExcludedAccount — 관리자·테스트 회원)을 그대로 쓴다
  *  - 절대 throw 하지 않음: 오류는 로그만 남기고 파티 취소 처리에 영향 0
  *  - 90 byte 초과면 장문(LMS), 제목 "[어울림] 파티 취소 안내"
@@ -35,15 +36,22 @@ if (!function_exists('notifyPartyCancelSms')) {
 
     /**
      * 문자 본문 (명세 6-2 5번 문구 그대로 — "이(가)"·"로"는 앞 글자 받침에 맞춰 고른다)
-     * @param string $kind 'card' | 'vbank_paid' | 'vbank_pending'
+     * @param string $kind 'card' | 'card_manual' | 'card_manual_done' | 'vbank_paid' | 'vbank_pending'
      */
     function partyCancelSmsText(array $party, string $kind, int $amount, string $reason): string {
         $cd = (string)($party['calendarDate'] ?? '');
         $mmdd = preg_match('/^\d{4}-(\d{2})-(\d{2})$/', $cd, $m) ? "{$m[1]}/{$m[2]}" : '';
         $title = (string)($party['title'] ?? '');
+        $won = number_format($amount);
+        if ($kind === 'card_manual_done') {
+            return "[어울림] 환불 완료 안내\n" . trim($mmdd . ' ' . $title)
+                . " 참가비 {$won}원의 카드 결제 취소가 완료되었습니다. 카드사에 따라 반영까지 영업일 기준 3~5일이 걸릴 수 있습니다. 기다려 주셔서 감사합니다.";
+        }
         $head = "[어울림] 파티 취소 안내\n"
             . trim($mmdd . ' ' . $title) . _partyCancelSubjectParticle($title) . " {$reason}" . _partyCancelReasonParticle($reason) . ' 취소되었습니다.';
-        $won = number_format($amount);
+        if ($kind === 'card_manual') {
+            return $head . " 결제하신 {$won}원은 취소 규정과 관계없이 전액 환불해 드립니다. 현재 결제사 처리 중이며, 환불이 완료되면 다시 안내드리겠습니다. 불편을 드려 죄송합니다.";
+        }
         if ($kind === 'card') {
             return $head . " 결제하신 {$won}원은 전액 취소되며, 카드사에 따라 환불 반영까지 시간이 걸릴 수 있습니다. 불편을 드려 죄송합니다.";
         }
@@ -56,7 +64,7 @@ if (!function_exists('notifyPartyCancelSms')) {
     /**
      * @param string $email  회원 이메일
      * @param array  $party  취소된 파티 (parties.json 항목)
-     * @param string $kind   'card' | 'vbank_paid' | 'vbank_pending'
+     * @param string $kind   partyCancelSmsText 와 같음
      * @param int    $amount 환불 금액 (무통장 입금 대기는 0)
      * @param string $reason 취소 사유 (관리자 입력, 50자 이하)
      */
@@ -94,7 +102,7 @@ if (!function_exists('notifyPartyCancelSms')) {
                 'msg_type'    => $msgType,
                 'testmode_yn' => 'N',
             ];
-            if ($msgType === 'LMS') $params['title'] = '[어울림] 파티 취소 안내';
+            if ($msgType === 'LMS') $params['title'] = $kind === 'card_manual_done' ? '[어울림] 환불 완료 안내' : '[어울림] 파티 취소 안내';
 
             $ch = curl_init('https://apis.aligo.in/send/');
             curl_setopt_array($ch, [

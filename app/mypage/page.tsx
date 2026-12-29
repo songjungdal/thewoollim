@@ -91,6 +91,7 @@ function partyCancelLabel(b: Booking): string | null {
     if (b.manualRefundStatus === "pending") return "파티 취소 · 환불 송금 예정";
     return "파티 취소";   // 입금 전이라 환불할 금액 없음
   }
+  if (b.manualRefundStatus === "pending") return "파티 취소 · 전액 환불 예정";   // 토스에서 직접 환불 — 완료 전
   return "파티 취소 · 전액 환불";
 }
 
