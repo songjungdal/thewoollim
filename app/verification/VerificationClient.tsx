@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowLeft, BadgeCheck, Camera, CheckCircle2, ChevronDown
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
+import { track, partyParamFrom } from "../lib/analytics";
 import {
   DOC_KINDS, JOB_CONSENT, JOB_STATUS_LABEL, JOB_TYPES, PHOTO_CONSENT, PHOTO_STATUS_LABEL,
   fetchVerificationState, isSafeReturnPath, toUploadJpeg,
@@ -203,6 +204,7 @@ export default function VerificationClient() {
       const d = await r.json().catch(() => null);
       if (!d?.ok) { setPhotoError(String(d?.error || "등록하지 못했습니다. 잠시 후 다시 시도해주세요.")); return; }
       setP1(null); setP2(null); setAgree(false); setPhotoReplace(false); setPhotoDone(true);
+      track("photo_submit", partyParamFrom(from));
       await refresh();
     } catch {
       setPhotoError("네트워크 오류로 등록하지 못했습니다. 잠시 후 다시 시도해주세요.");

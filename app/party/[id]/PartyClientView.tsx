@@ -27,6 +27,7 @@ import PhotoGateModal from "../../components/PhotoGateModal";
 import { fetchVerificationState, photoGateCode, type PhotoGateCode } from "../../lib/verification";
 import { canGoBackInSite } from "../../lib/navHistory";
 import { useMinuteNow } from "../../lib/useMinuteNow";
+import { track } from "../../lib/analytics";
 
 /** 오늘 날짜(한국 시간) "YYYY-MM-DD" — useSyncExternalStore 용 (날짜가 바뀌어도 다시 구독할 필요는 없음) */
 const todayKSTString = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
@@ -150,6 +151,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   // 참가 구성 파티는 회차별 인원도 함께 (withLiveCounts)
   const detailItem = baseItem ? withLiveCounts(baseItem, partyCounts[id]) : undefined;
   const hasItem = !!detailItem;
+
+  // 방문자 측정 — 회차 화면을 열 때 한 번
+  useEffect(() => { if (hasItem) track("view_party", { party_id: id }); }, [hasItem, id]);
 
   // 헤더 + 앵커 탭 높이 — 앵커 이동 위치(scroll-margin-top)와 "지금 보는 섹션" 판단에 쓴다
   useEffect(() => {
@@ -364,6 +368,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
 
   // 참가신청 — 카트에 담고 마이페이지로 이동 (중복 신청/카트 시 차단)
   const handleCheckout = async () => {
+    track("click_join", { party_id: id, logged_in: isLoggedIn ? "yes" : "no" });
     // 세션 만료 방어 (v5.1) — 미로그인/만료 시 이후 로직(중복체크·카트·결제) 전부 차단
     if (!isLoggedIn) {
       router.push(`/login?redirect=${encodeURIComponent(`/party/${id}/`)}`);

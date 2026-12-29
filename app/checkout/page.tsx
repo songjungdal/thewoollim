@@ -11,6 +11,7 @@ import { useAuth, calcCouponDiscount } from "../context/AuthContext";
 import { useParties, PARTIES_NOT_LOADED } from "../lib/useParties";
 import { linePriceFor, partyHasOptions, partyOptionById, recruitClosedForLine, withLiveCounts, VBANK_ACCOUNT_LINE } from "../lib/data";
 import { useMinuteNow } from "../lib/useMinuteNow";
+import { track } from "../lib/analytics";
 import PhotoGateModal from "../components/PhotoGateModal";
 import { fetchVerificationState, isPhotoGateCode, photoGateCode, type PhotoGateCode } from "../lib/verification";
 
@@ -127,6 +128,10 @@ function CheckoutContent() {
       router.push(`/login?redirect=${encodeURIComponent(currentUrl)}`);
     }
   }, [mounted, isLoggedIn, router, singleId, multiIds]);
+
+  // 방문자 측정 — 결제 화면을 열 때 한 번 (결제 실패로 돌아온 화면은 파티 번호가 없어 세지 않는다)
+  const checkoutKey = mounted && isLoggedIn && parties.length > 0 ? uniquePartyIds.join(",") : "";
+  useEffect(() => { if (checkoutKey) track("begin_checkout", { party_id: checkoutKey }); }, [checkoutKey]);
 
   // 결제 화면 진입 — 사진 승인 전이면 안내창 (서버도 결제 요청 때 다시 검사)
   useEffect(() => {

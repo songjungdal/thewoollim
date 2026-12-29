@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
+import { track, partyParamFrom } from "../lib/analytics";
 
 import { Suspense } from "react";
 
@@ -146,6 +147,8 @@ function LoginContent() {
       return;
     }
     setIsIdentityVerifying(true);
+    const party = partyParamFrom(redirectParam);   // 방문자 측정용 회차 번호 (개인정보·인증 번호는 보내지 않음)
+    track("identity_start", party);
     try {
       const identityVerificationId = `wlim_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       const response = await window.PortOne.requestIdentityVerification({
@@ -155,6 +158,7 @@ function LoginContent() {
       });
       if (response.code != null) {
         // 사용자 취소 등 — code 존재 시 실패로 간주, message 있으면만 안내
+        track("identity_fail", { ...party, reason: "window" });
         if (response.message) alert(response.message);
         return;
       }
@@ -167,6 +171,7 @@ function LoginContent() {
       });
       const data = await res.json();
       if (!data?.ok) {
+        track("identity_fail", { ...party, reason: "server" });
         alert(data?.error || "본인인증에 실패했습니다.");
         return;
       }
@@ -178,7 +183,9 @@ function LoginContent() {
         setIsPhoneVerified(true);
       }
       setIsIdentityVerified(true);
+      track("identity_success", party);
     } catch {
+      track("identity_fail", { ...party, reason: "error" });
       alert("본인인증 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
     } finally {
       setIsIdentityVerifying(false);
@@ -243,6 +250,7 @@ function LoginContent() {
         return;
       }
       if (data?.ok) {
+        track("signup_complete", partyParamFrom(redirectParam));
         alert("어울림 가입을 환영합니다!");
         // 서버가 세션 쿠키를 발급했으므로 메인 페이지로 이동.
         // 메인 마운트 시 AuthContext가 /api/auth/me.php로 세션을 검증하고 자동 로그인 → 헤더가 '마이페이지'로 전환됨.

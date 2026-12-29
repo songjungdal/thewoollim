@@ -113,6 +113,7 @@ GitHub 이 제공하는 실행기(GitHub-hosted runner)는 실행할 때마다 I
 | `NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY` | 포트원 본인인증 채널 키 | deploy 시 필수 |
 
 > `NEXT_PUBLIC_*` 값은 빌드된 화면 파일에 들어가 브라우저에 공개되는 값입니다. 그래도 저장소 코드에 적지 않고 Secret 으로 관리합니다.
+> 구글 애널리틱스 측정 ID(`NEXT_PUBLIC_GA_ID`)는 화면에 공개되는 값이라 Secret 이 아니라 `deploy.yml`의 빌드 단계에 직접 적혀 있습니다. 바꾸거나 빼려면 그 줄을 PR 로 고칩니다(빼면 방문자 측정이 꺼집니다).
 > PHP 비밀 설정 5종(DB·문자·OAuth·토스·포트원)은 **GitHub 에 넣지 않습니다.** 지금처럼 서버에만 둡니다.
 > 예외: 멤버십 자동결제 키는 서버에 넣는 수단이 없어 production 환경 Secret 으로 받아 1회용 워크플로가 서버 파일로 만듭니다(5-2 아래).
 
