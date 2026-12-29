@@ -367,7 +367,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
       : `장바구니에 담긴 이 파티의 참가 항목을 ${newName}(으)로 바꿀까요?`);
   };
 
-  // 참가신청 — 카트에 담고 마이페이지로 이동 (중복 신청/카트 시 차단)
+  // 참가신청 — 카트에 담고 마이페이지 장바구니 자리로 이동 (중복 신청/카트 시 차단)
   const handleCheckout = async () => {
     track("click_join", { party_id: id, logged_in: isLoggedIn ? "yes" : "no" });
     // 세션 만료 방어 (v5.1) — 미로그인/만료 시 이후 로직(중복체크·카트·결제) 전부 차단
@@ -403,12 +403,12 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
 
     if (inCart && !(selectedOption && inCart.optionId !== selectedOption.id)) {
       alert("이미 장바구니에 담겨 있습니다. 마이페이지에서 결제를 진행해주세요.");
-      router.push("/mypage");
+      router.push("/mypage/#cart");
       return;
     }
     if (inCart && selectedOption && !confirmOptionChange(inCart.optionId, selectedOption.name)) return;
     addToCart(id, selectedOption?.id);
-    router.push("/mypage");
+    router.push("/mypage/#cart");
   };
 
   // 장바구니 — 한 사용자는 같은 파티에 1회만 담을 수 있음 + 이미 신청한 파티 confirm 안내
@@ -1135,7 +1135,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                 <div className="flex flex-col w-full gap-2.5">
                   <button
                     type="button"
-                    onClick={() => router.push("/mypage")}
+                    onClick={() => router.push("/mypage/#cart")}
                     className="w-full bg-brand-black text-white py-4 rounded-xl font-black text-sm md:text-base hover:bg-brand-point hover:text-black transition-all shadow-lg hover:shadow-brand-point/30 flex items-center justify-center gap-2"
                   >
                     <ShoppingBag size={17} /> 장바구니로 가기

@@ -14,7 +14,7 @@ import MembershipSection from "./MembershipSection";
 import VerificationSection from "./VerificationSection";
 import { useParties, PARTIES_NOT_LOADED } from "../lib/useParties";
 import { useMinuteNow } from "../lib/useMinuteNow";
-import { withRedirect } from "../lib/verification";
+import { fetchVerificationState, photoGateCode, withRedirect, type VerificationState } from "../lib/verification";
 import { partyStockStatus, recruitClosedForLine, withLiveCounts, linePriceFor, basePriceForGender, partyHasDiscount, partyHasOptions, partyOptionById, dateOnly, partyVisibility, VBANK_INFO, COUPON_DISABLED_MESSAGE, type Party } from "../lib/data";
 
 // 관리자 페이지의 신청자 상태 배지 규격과 동일한 색상 조합 사용 (admin8888/dashboard STATUS_LABEL)
@@ -217,6 +217,39 @@ export default function MyPage() {
   /** 수량 개념 제거 — 한 사용자는 같은 파티에 1회만 신청 → 항상 1 반환 (legacy 호출부 호환) */
   const qtyOf = (_partyId: string) => 1;
 
+  // 인증 상태 — "인증 관리" 카드와 장바구니 안내(사진 심사 중)가 함께 쓴다. undefined: 아직 못 받음, null: 불러오지 못함
+  const [verification, setVerification] = useState<VerificationState | null | undefined>(undefined);
+  useEffect(() => {
+    if (!mounted || !isLoggedIn) return;
+    let cancelled = false;
+    fetchVerificationState().then(v => { if (!cancelled) setVerification(v); });
+    return () => { cancelled = true; };
+  }, [mounted, isLoggedIn]);
+
+  // /mypage/#cart 로 들어오면 장바구니 자리로 (docs/specs/homepage-improvement-2026-12.md PR 6).
+  //   예약·인증 카드가 늦게 그려져 자리가 밀리면 4초 안에서 다시 맞추고, 손님이 먼저 움직이면 그만둔다.
+  //   Next 라우터가 #cart 를 두 번 붙이는 경우(#cart#cart, 16.2.3 에서 확인)도 같은 자리로 보고 주소를 바로잡는다
+  useEffect(() => {
+    if (!mounted || !isLoggedIn || !window.location.hash.startsWith("#cart")) return;
+    if (window.location.hash !== "#cart") window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#cart`);
+    let raf = 0;
+    const align = () => { raf = 0; document.getElementById("cart")?.scrollIntoView({ behavior: "instant", block: "start" }); };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(align); };
+    const watcher = new ResizeObserver(schedule);
+    const events = ["wheel", "touchstart", "keydown", "mousedown"] as const;
+    const stop = () => {
+      watcher.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      events.forEach(e => window.removeEventListener(e, stop));
+    };
+    const timer = setTimeout(stop, 4000);
+    events.forEach(e => window.addEventListener(e, stop, { passive: true }));
+    watcher.observe(document.body);
+    schedule();
+    return stop;
+  }, [mounted, isLoggedIn]);
+
   // 회원정보 수정 화면의 [비밀번호 변경] 바로가기(/mypage/#password) — 들어오면 비밀번호 변경 창을 연다
   useEffect(() => {
     if (!mounted || !isLoggedIn || userRole === "admin" || window.location.hash !== "#password") return;
@@ -230,7 +263,7 @@ export default function MyPage() {
 
   useEffect(() => {
     if (mounted && !isLoggedIn) {
-      router.push(withRedirect("/login/", window.location.hash === "#cart" ? "/mypage/#cart" : "/mypage/"));
+      router.push(withRedirect("/login/", window.location.hash.startsWith("#cart") ? "/mypage/#cart" : "/mypage/"));
     }
   }, [mounted, isLoggedIn, router]);
 
@@ -245,7 +278,7 @@ export default function MyPage() {
       if (!ok) {
         alert("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
         logout();
-        router.push(withRedirect("/login/", window.location.hash === "#cart" ? "/mypage/#cart" : "/mypage/"));
+        router.push(withRedirect("/login/", window.location.hash.startsWith("#cart") ? "/mypage/#cart" : "/mypage/"));
       }
     })();
   }, [mounted, isLoggedIn, verifySession, logout, router]);
@@ -310,6 +343,7 @@ export default function MyPage() {
   };
 
   const selectedParties = cartParties.filter(p => selectedIds.has(p.id));
+  const photoPending = photoGateCode(verification ?? null) === "PHOTO_PENDING";
   // 회원 성별 기반 단가 — priceMale/priceFemale 우선, 미설정 시 price 폴백 (priceForGender).
   // 참가 구성 파티는 장바구니에 담긴 항목의 내 성별 가격 (항목이 없거나 바뀌었으면 0 — 결제 화면에서 막힘)
   const cartOptionOf = (partyId: string) => cart.find(c => c.partyId === partyId)?.optionId;
@@ -448,7 +482,7 @@ export default function MyPage() {
             {/* 섹션 이동 여백 — 모바일: 헤더 72px + 고정 탭 70px 아래, lg: 헤더 96px 아래.
                 globals.css 의 section { scroll-margin-top: 5rem } 보다 우선하도록 ! 사용 */}
             {/* 인증 관리 — 사진 심사·직업 인증 상태 (docs/specs/photo-job-verification.md 2-3) */}
-            <VerificationSection />
+            <VerificationSection state={verification ?? null} />
 
             {/* 멤버십 — 멤버십 기록이 있는 회원에게만 보인다 */}
             <MembershipSection />
@@ -643,6 +677,22 @@ export default function MyPage() {
                 </div>
               ) : (
                 <div className="space-y-3 lg:space-y-4">
+                  {/* 아직 결제 전이라는 안내 — 결제할 수 있는 파티가 하나도 없으면(모두 마감·취소) 아래 마감 안내만 보인다 */}
+                  {verification !== undefined && cartParties.some(p => !lineClosed(p).closed) && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-2.5">
+                      <p role="status" className="flex items-start gap-2 text-sm lg:text-base font-bold text-amber-900 break-keep" data-testid="cart-unpaid-notice">
+                        <Clock size={17} className="mt-0.5 lg:mt-1 flex-shrink-0" aria-hidden />
+                        {photoPending ? "사진이 승인되면 결제할 수 있어요." : "아직 신청이 끝나지 않았어요. 결제를 마쳐 주세요."}
+                      </p>
+                      {/* 화면이 작은 휴대폰에서도 스크롤 없이 결제 버튼이 보이도록 — 체크한 파티를 결제한다 */}
+                      {!photoPending && selectedParties.length > 0 && !selectedParties.some(p => lineClosed(p).closed) && (
+                        <Link href={`/checkout/?ids=${selectedParties.map(p => p.id).join(",")}`} data-testid="cart-pay-top"
+                          className="inline-flex min-h-11 flex-shrink-0 items-center rounded-xl bg-brand-black px-4 text-sm lg:text-base font-black text-white no-underline whitespace-nowrap hover:bg-brand-point hover:text-black transition-colors">
+                          결제하기
+                        </Link>
+                      )}
+                    </div>
+                  )}
                   {cartParties.map(party => {
                     const isSelected      = selectedIds.has(party.id);
                     const couponOff       = !!party.couponDisabled; // 쿠폰 적용 불가 파티 — 쿠폰 입력칸 대신 안내 박스
