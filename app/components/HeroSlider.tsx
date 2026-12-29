@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import HeroSlide, { HeroIndicators, heroSlideKey } from "./HeroSlide";
-import { DEFAULT_BRAND_SLIDE, HERO_INTERVAL_MS, normalizeHeroSlides, type HeroSlideData } from "../lib/hero";
+import { DEFAULT_BRAND_SLIDE, HERO_DEFAULT_TITLE, HERO_INTERVAL_MS, normalizeHeroSlides, type HeroSlideData } from "../lib/hero";
 
 const FALLBACK_SLIDES: HeroSlideData[] = [DEFAULT_BRAND_SLIDE];
 const HERO_CACHE_KEY = "woollim_hero_slides";
@@ -104,10 +104,10 @@ export default function HeroSlider() {
     <section
       aria-roledescription="carousel"
       aria-label="메인 슬라이드"
-      className="relative w-full overflow-hidden bg-brand-black aspect-[4/5] min-h-[460px] max-h-[80svh] md:aspect-[16/9] md:h-auto md:min-h-0 md:max-h-none"
+      className="relative w-full overflow-hidden bg-brand-black h-[240px] md:h-[clamp(280px,26.4vw,380px)]"
     >
       {/* 응답 전 — 검은 화면(같은 크기). 검색엔진·화면낭독기용 제목만 숨겨서 둔다 */}
-      {!ready && <h1 className="sr-only">세상을 울리는 새로운 연결, 어울림</h1>}
+      {!ready && <h1 className="sr-only">{HERO_DEFAULT_TITLE}</h1>}
       {ready && (
       <motion.div
         className="absolute inset-0"

@@ -11,9 +11,6 @@
     "sync:company": "node scripts/sync-company.mjs"
   },
   "dependencies": {
-    "@fullcalendar/daygrid": "^6.1.20",
-    "@fullcalendar/interaction": "^6.1.20",
-    "@fullcalendar/react": "^6.1.20",
     "@prisma/client": "^7.7.0",
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",

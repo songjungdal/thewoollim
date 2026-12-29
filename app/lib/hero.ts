@@ -19,7 +19,7 @@ export type HeroImageSet = {
   toneMo: HeroTone;
 };
 
-export type HeroBrandSlide = HeroImageSet & { type: "brand"; alt: string };
+export type HeroBrandSlide = HeroImageSet & { type: "brand"; alt: string; title: string };
 export type HeroPartySlide = HeroImageSet & {
   type: "party";
   alt: string;
@@ -35,6 +35,9 @@ export type HeroPartySlide = HeroImageSet & {
 };
 export type HeroSlideData = HeroBrandSlide | HeroPartySlide;
 
+/** 브랜드 슬라이드 제목 기본값 — 관리자 메인이미지 탭에서 고친다 (서버 기본값: api/_hero.php HERO_DEFAULT_TITLE) */
+export const HERO_DEFAULT_TITLE = "분당 미금역 8:8 로테이션 소개팅";
+export const HERO_TITLE_MAX = 40;
 export const HERO_DEFAULT_IMAGE = "/images/hero-bg.webp";
 export const HERO_FALLBACK_PARTY_IMAGE = "/images/party_card_default_banner.jpg";
 export const HERO_MAX_PARTIES = 3;
@@ -49,6 +52,7 @@ export const DEFAULT_BRAND_SLIDE: HeroBrandSlide = {
   tonePc: "dark",
   toneMo: "dark",
   alt: "어울림 매칭파티",
+  title: HERO_DEFAULT_TITLE,
 };
 
 /** 초점 위치 3×3 그리드 (관리자 버튼) — 왼쪽 위부터 */
@@ -86,7 +90,7 @@ export function normalizeHeroSlides(data: unknown): HeroSlideData[] | null {
       toneMo: isTone(r.toneMo) ? r.toneMo : "dark",
     };
     if (r.type === "brand" && out.length === 0) {
-      out.push({ ...base, type: "brand", alt: DEFAULT_BRAND_SLIDE.alt,
+      out.push({ ...base, type: "brand", alt: DEFAULT_BRAND_SLIDE.alt, title: str(r.title) ?? HERO_DEFAULT_TITLE,
         imagePc: base.imagePc ?? base.imageMo ?? HERO_DEFAULT_IMAGE, imageMo: base.imageMo ?? base.imagePc ?? HERO_DEFAULT_IMAGE });
     } else if (r.type === "party" && out.length > 0 && out.length <= HERO_MAX_PARTIES) {
       const partyId = str(r.partyId);
@@ -116,7 +120,8 @@ export type HeroImageConfig = {
   toneModeMo: HeroToneMode;
 };
 export type HeroPartyConfig = Partial<HeroImageConfig> & { partyId: string };
-export type HeroConfig = { brand: HeroImageConfig; parties: HeroPartyConfig[]; autoFill: boolean };
+export type HeroBrandConfig = HeroImageConfig & { title: string };
+export type HeroConfig = { brand: HeroBrandConfig; parties: HeroPartyConfig[]; autoFill: boolean };
 
 /** 관리자 GET 이 주는 파티별 모집 상태 (서버 heroPartyInfos 와 같은 계산) */
 export type HeroPartyInfo = {
@@ -139,6 +144,7 @@ export const DEFAULT_HERO_CONFIG: HeroConfig = {
     imagePc: HERO_DEFAULT_IMAGE, imageMo: HERO_DEFAULT_IMAGE,
     focusPc: DEFAULT_BRAND_SLIDE.focusPc, focusMo: DEFAULT_BRAND_SLIDE.focusMo,
     tonePc: "dark", toneMo: "dark", toneModePc: "dark", toneModeMo: "dark",
+    title: HERO_DEFAULT_TITLE,
   },
   parties: [],
   autoFill: true,
@@ -154,7 +160,7 @@ export const DEFAULT_HERO_CONFIG: HeroConfig = {
 export function buildHeroSlides(config: HeroConfig, infos: HeroPartyInfo[]): HeroSlideData[] {
   const b = config.brand;
   const slides: HeroSlideData[] = [{
-    type: "brand", alt: DEFAULT_BRAND_SLIDE.alt,
+    type: "brand", alt: DEFAULT_BRAND_SLIDE.alt, title: b.title.trim() || HERO_DEFAULT_TITLE,
     imagePc: b.imagePc ?? b.imageMo ?? HERO_DEFAULT_IMAGE, imageMo: b.imageMo ?? b.imagePc ?? HERO_DEFAULT_IMAGE,
     focusPc: b.focusPc, focusMo: b.focusMo, tonePc: b.tonePc, toneMo: b.toneMo,
   }];

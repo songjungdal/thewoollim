@@ -4,22 +4,22 @@
  * 관리자 "메인이미지" 탭 — 메인 히어로(롤링 슬라이드) 이미지와 연결 파티 관리.
  *  - 1번 브랜드 슬라이드: PC/모바일 이미지, 초점(3×3), 글자 톤 [자동 | 어두운 글자 | 흰 글자]
  *  - 2~4번 파티 슬라이드: 모집중 파티 최대 3개, 순서 변경, 메인 전용 이미지(선택), 빈 자리 자동 채우기
- *  - 미리보기: 메인과 같은 HeroSlide 로 PC(16:9)·모바일(4:5) 박스 + 가독성 경고(WCAG 대비 4.5 미만)
+ *  - 미리보기: 메인과 같은 HeroSlide 로 같은 낮은 띠(PC 1440×380·모바일 375×240) 박스 + 가독성 경고(WCAG 대비 4.5 미만)
  * 저장: POST /api/admin/hero.php → api/data/hero.json, 업로드: /api/admin/upload-hero.php
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronLeft, ChevronRight, Trash2, Upload } from "lucide-react";
 import HeroSlide, { HeroIndicators } from "../../components/HeroSlide";
 import {
-  buildHeroSlides, DEFAULT_HERO_CONFIG, HERO_DEFAULT_IMAGE, HERO_FOCUS_GRID, HERO_MAX_PARTIES,
+  buildHeroSlides, DEFAULT_HERO_CONFIG, HERO_DEFAULT_IMAGE, HERO_DEFAULT_TITLE, HERO_TITLE_MAX, HERO_FOCUS_GRID, HERO_MAX_PARTIES,
   type HeroConfig, type HeroImageConfig, type HeroPartyConfig, type HeroPartyInfo, type HeroSlideData, type HeroTone, type HeroToneMode,
 } from "../../lib/hero";
 import { analyzeHeroImage, heroContrast, HERO_MIN_CONTRAST, type HeroImageAnalysis } from "./heroAnalyze";
 
 const FOCUS_LABELS = ["왼쪽 위", "가운데 위", "오른쪽 위", "왼쪽 가운데", "가운데", "오른쪽 가운데", "왼쪽 아래", "가운데 아래", "오른쪽 아래"];
 const TONE_LABEL: Record<HeroTone, string> = { light: "어두운 글자", dark: "흰 글자" };
-const HINT_PC = "권장 1920×1080 · 인물은 오른쪽 절반, 왼쪽은 비워주세요(문구 자리)";
-const HINT_MO = "권장 1080×1350(4:5) · 인물은 위쪽 절반, 아래쪽 45%는 비워주세요(문구가 이미지 위에 올라갑니다)";
+const HINT_PC = "권장 1920×1080 · 화면에는 가로로 긴 띠(약 4:1)로 잘려 보여요. 초점으로 보일 높이를 고르고, 왼쪽은 비워주세요(문구 자리)";
+const HINT_MO = "권장 1080×1350(4:5) · 화면에는 가로로 긴 띠(약 3:2)로 잘려 보여요. 초점으로 보일 높이를 골라 주세요(문구가 이미지 위에 올라갑니다)";
 const MAX_UPLOAD = 5 * 1024 * 1024;
 
 type View = "pc" | "mo";
@@ -47,7 +47,7 @@ function toConfig(raw: unknown): HeroConfig {
   };
   const brand = set(r.brand, DEFAULT_HERO_CONFIG.brand);
   return {
-    brand: { ...brand, imagePc: brand.imagePc ?? HERO_DEFAULT_IMAGE, imageMo: brand.imageMo ?? brand.imagePc ?? HERO_DEFAULT_IMAGE },
+    brand: { ...brand, title: s(r.brand?.title) ?? HERO_DEFAULT_TITLE, imagePc: brand.imagePc ?? HERO_DEFAULT_IMAGE, imageMo: brand.imageMo ?? brand.imagePc ?? HERO_DEFAULT_IMAGE },
     parties: (Array.isArray(r.parties) ? r.parties : []).flatMap(p => {
       const o = p && typeof p === "object" ? p as Record<string, unknown> : null;
       const pid = s(o?.partyId);
@@ -143,7 +143,7 @@ export default function HeroEditor() {
     window.setTimeout(() => setToast(t => (t === msg ? null : t)), 2500);
   };
 
-  const patchBrand = (patch: Partial<ImageSet>) => setConfig(c => ({ ...c, brand: { ...c.brand, ...patch } }));
+  const patchBrand = (patch: Partial<ImageSet> & { title?: string }) => setConfig(c => ({ ...c, brand: { ...c.brand, ...patch } }));
   const patchParty = (i: number, patch: Partial<ImageSet>) =>
     setConfig(c => ({ ...c, parties: c.parties.map((p, j) => (j === i ? { ...p, ...patch } : p)) }));
   const moveParty = (i: number, d: -1 | 1) => setConfig(c => {
@@ -235,7 +235,13 @@ export default function HeroEditor() {
       </div>
 
       {/* 1번 브랜드 슬라이드 */}
-      <Card title="1번 · 브랜드 슬라이드 (고정)" desc="메인 문구와 [어울림 매칭파티 신청하기] 버튼이 올라가는 첫 화면입니다.">
+      <Card title="1번 · 브랜드 슬라이드 (고정)" desc="메인 제목이 올라가는 첫 화면입니다. 바로 아래에 회차 달력이 나옵니다.">
+        <label className="block mb-5">
+          <span className="block text-sm font-black text-gray-700 mb-1.5">제목</span>
+          <input type="text" value={config.brand.title} maxLength={HERO_TITLE_MAX} onChange={e => patchBrand({ title: e.target.value })} placeholder={HERO_DEFAULT_TITLE}
+            className="w-full max-w-xl px-4 py-3 rounded-lg border border-gray-200 text-base md:text-sm font-medium" />
+          <span className="block text-[13px] text-gray-500 mt-1">최대 {HERO_TITLE_MAX}자. 비워 두면 기본 제목({HERO_DEFAULT_TITLE})이 나옵니다.</span>
+        </label>
         <ImageSetEditor value={config.brand} onChange={patchBrand} analyses={analyses} onUploaded={onUploaded} optional={false} />
       </Card>
 
@@ -300,16 +306,16 @@ export default function HeroEditor() {
         )}
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           <div className="w-full lg:flex-1 min-w-0">
-            <p className="text-[13px] md:text-sm font-bold text-gray-500 mb-2">PC (16:9)</p>
-            <ScaledPreview baseW={1440} baseH={810}>
+            <p className="text-[13px] md:text-sm font-bold text-gray-500 mb-2">PC (폭 1440px)</p>
+            <ScaledPreview baseW={1440} baseH={380}>
               <HeroSlide key={`pc-${idx}`} slide={cur} mode="pc" active={false} reducedMotion interactive={false} />
               <HeroIndicators count={slides.length} index={idx} tonePc={cur.type === "party" && !(cur.imagePc || cur.imageMo) ? "dark" : cur.tonePc} mode="pc" running={false} />
             </ScaledPreview>
             <ContrastNote value={contrastOf(cur, "pc")} />
           </div>
           <div className="w-full max-w-[375px] flex-shrink-0">
-            <p className="text-[13px] md:text-sm font-bold text-gray-500 mb-2">모바일 (4:5, 폭 375px)</p>
-            <ScaledPreview baseW={375} baseH={469}>
+            <p className="text-[13px] md:text-sm font-bold text-gray-500 mb-2">모바일 (폭 375px)</p>
+            <ScaledPreview baseW={375} baseH={240}>
               <HeroSlide key={`mo-${idx}`} slide={cur} mode="mo" active={false} reducedMotion interactive={false} />
               <HeroIndicators count={slides.length} index={idx} tonePc="dark" mode="mo" running={false} />
             </ScaledPreview>

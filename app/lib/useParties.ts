@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { normalizeParties } from "./partyNormalize";
 import type { Party } from "./data";
 
 const CHANNEL_NAME = "woollim_parties";
 const STORAGE_KEY  = "woollim_parties_updated_at";
+const FETCH_TIMEOUT_MS = 10_000;
 
 /**
  * 같은 브라우저 내 다른 탭에서 즉시 갱신 트리거.
@@ -40,22 +41,39 @@ export const PARTIES_NOT_LOADED: Party[] = [];
  *  - 네트워크 실패 시 지금 값(빌드 시점 데이터 또는 불러오는 중)을 유지
  */
 export function useParties(initial?: Party[]): Party[] {
+  return usePartiesLive(initial).parties;
+}
+
+/** 이 화면에서 최신 일정을 받았는지 — loading: 아직 / ready: 받음 / failed: 한 번도 못 받고 실패 */
+export type PartiesLoadState = "loading" | "ready" | "failed";
+
+/** useParties + 최신 일정을 받았는지(state)와 다시 불러오기(reload) — 배포 당시 일정을 보여주면 안 되는 메인 달력용 */
+export function usePartiesLive(initial?: Party[]): { parties: Party[]; state: PartiesLoadState; reload: () => void } {
   const [parties, setParties] = useState<Party[]>(initial ?? PARTIES_NOT_LOADED);
+  const [state, setState] = useState<PartiesLoadState>("loading");
+  const loadRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      fetch("/api/parties.php", { cache: "no-store" })
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+      const fail = () => { if (!cancelled) setState(prev => (prev === "ready" ? prev : "failed")); };
+      fetch("/api/parties.php", { cache: "no-store", signal: ctrl.signal })
         .then(r => r.ok ? r.json() : null)
         .then((data) => {
-          if (cancelled || !Array.isArray(data)) return;
+          if (cancelled) return;
+          if (!Array.isArray(data)) return fail();
+          setState("ready");
           const normalized = normalizeParties(data);
           // 빈 응답은 "불러오는 중"을 끝낼 때만 반영 — 이미 받은 목록이 일시적인 빈 응답으로 사라지지 않도록
           setParties(prev => (normalized.length === 0 && prev.length > 0 ? prev : normalized));
         })
-        .catch(() => {});
+        .catch(fail)
+        .finally(() => window.clearTimeout(timer));
     };
 
+    loadRef.current = load;
     load();
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     window.addEventListener("focus", load);
@@ -86,5 +104,10 @@ export function useParties(initial?: Party[]): Party[] {
     };
   }, []);
 
-  return parties;
+  const reload = useCallback(() => {
+    setState(prev => (prev === "ready" ? prev : "loading"));
+    loadRef.current();
+  }, []);
+
+  return { parties, state, reload };
 }

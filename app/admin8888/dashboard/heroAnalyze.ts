@@ -1,7 +1,7 @@
 /**
  * 메인이미지(히어로) 이미지 분석 — 브라우저 canvas.
  *  - 글자 톤 자동 판정: 글자가 올라갈 영역의 평균 상대휘도 > 0.5 → "light"(어두운 글자), 아니면 "dark"(흰 글자)
- *      PC: 왼쪽 0~50%, 세로 20~85% / 모바일: 하단 45%
+ *      PC: 왼쪽 0~50% / 모바일: 전체 — 낮은 띠로 잘려 보여 초점에 따라 글자 자리가 달라지므로 세로는 전부 본다
  *  - 모바일 비율 검사: 4:5 와 5% 이상 다르면 안내
  *  - 가독성 검사: 글자 영역을 띠 8개로 나눠 띠마다 오버레이(그 위치의 불투명도)를 덮은 평균색과 글자색의
  *    WCAG 대비비를 구하고, 가장 낮은 값이 4.5 미만이면 경고 (그라디언트가 옅어지는 쪽 글자까지 확인)
@@ -11,8 +11,8 @@ import type { HeroTone } from "../../lib/hero";
 import { HERO_TONE } from "../../components/heroTone";
 
 type Region = { x0: number; x1: number; y0: number; y1: number };
-export const HERO_TEXT_REGION_PC: Region = { x0: 0, x1: 0.5, y0: 0.2, y1: 0.85 };
-export const HERO_TEXT_REGION_MO: Region = { x0: 0, x1: 1, y0: 0.55, y1: 1 };
+export const HERO_TEXT_REGION_PC: Region = { x0: 0, x1: 0.5, y0: 0, y1: 1 };
+export const HERO_TEXT_REGION_MO: Region = { x0: 0, x1: 1, y0: 0, y1: 1 };
 export const HERO_MO_RATIO = 4 / 5;
 
 const lin = (c: number) => {
