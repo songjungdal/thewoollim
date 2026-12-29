@@ -37,6 +37,13 @@ export type VerificationState = {
   job: JobSummary;
 };
 
+/** 심사 시간 안내 — 안내창·사진 등록 화면·제출 완료 화면에 똑같이 쓴다 (심사는 사람이 하므로 더 빠르다고 쓰지 않는다) */
+export const REVIEW_TIME_NOTICE = "낮에는 보통 1시간 안에 확인해요. 밤·새벽에 올린 사진은 날이 밝으면 차례로 확인해요.";
+/** 장바구니는 자리를 잡아 두지 않는다는 안내 */
+export const CART_NOT_HELD_NOTICE = "장바구니에 담아도 자리가 확보되지는 않아요. 결제를 마쳐야 신청이 끝나요.";
+/** 담은 회차의 모집 마감이 24시간 안일 때 (app/lib/data.ts recruitClosingSoon) */
+export const CLOSING_SOON_NOTICE = "심사가 끝나기 전에 모집이 마감될 수 있어요.";
+
 /** 결제를 막는 사진 상태 — 서버 code 와 같은 이름 */
 export type PhotoGateCode = "PHOTO_REQUIRED" | "PHOTO_PENDING" | "PHOTO_REJECTED";
 

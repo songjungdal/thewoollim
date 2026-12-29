@@ -15,9 +15,12 @@ require_once __DIR__ . '/../db.php';
 
 if (!function_exists('notifyVerificationSms')) {
 
-    /** 문구 (명세 4-3 그대로) */
-    function verificationSmsText(string $kind, bool $approved, string $reason): string {
+    /** 문구 (명세 4-3, 담아 둔 회차가 있을 때의 승인 문구는 docs/specs/homepage-improvement-2026-12.md PR 5) */
+    function verificationSmsText(string $kind, bool $approved, string $reason, bool $hasCart = false): string {
         if ($kind === 'photo') {
+            if ($approved && $hasCart) {
+                return '[어울림] 사진 심사가 완료되었습니다. 담아 두신 회차를 결제하면 신청이 끝나요. https://thewoollim.com/mypage/#cart';
+            }
             return $approved
                 ? '[어울림] 사진 심사가 완료되었습니다. 이제 원하시는 파티를 신청하실 수 있어요. thewoollim.com'
                 : "[어울림] 사진 심사 결과 다시 등록이 필요합니다. 사유: {$reason} / 마이페이지 > 인증 관리에서 다시 등록해주세요.";
@@ -30,7 +33,7 @@ if (!function_exists('notifyVerificationSms')) {
     function notifyVerificationSms(int $userId, string $kind, bool $approved, string $reason = ''): void {
         $tag = "user={$userId} kind={$kind} " . ($approved ? 'approved' : 'rejected');
         try {
-            $stmt = getDB()->prepare("SELECT email, phone, role FROM users WHERE id = ? AND status = 'active' LIMIT 1");
+            $stmt = getDB()->prepare("SELECT email, phone, role, gender FROM users WHERE id = ? AND status = 'active' LIMIT 1");
             $stmt->execute([$userId]);
             $u = $stmt->fetch();
             if (!$u) { _verificationSmsLog($tag, 'skip', 'user not found'); return; }
@@ -48,7 +51,13 @@ if (!function_exists('notifyVerificationSms')) {
             if (!file_exists($cfgPath)) { _verificationSmsLog($tag, 'error', 'sms-config.php missing'); return; }
             $cfg = require $cfgPath;
 
-            $msg     = verificationSmsText($kind, $approved, $reason);
+            // 장바구니를 못 읽어도 문자는 보낸다 (기존 문구)
+            $hasCart = false;
+            if ($kind === 'photo' && $approved) {
+                try { $hasCart = cartHasOpenParty((string)$u['email'], (string)($u['gender'] ?? ''), time()); }
+                catch (Throwable $e) { _verificationSmsLog($tag, 'warn', 'cart check failed: ' . substr($e->getMessage(), 0, 80)); }
+            }
+            $msg     = verificationSmsText($kind, $approved, $reason, $hasCart);
             $msgType = strlen($msg) > 90 ? 'LMS' : 'SMS';
             $params = [
                 'key'         => $cfg['apikey'],

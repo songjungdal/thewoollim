@@ -9,7 +9,7 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth, calcCouponDiscount } from "../context/AuthContext";
 import { useParties, PARTIES_NOT_LOADED } from "../lib/useParties";
-import { linePriceFor, partyHasOptions, partyOptionById, recruitClosedForLine, withLiveCounts, VBANK_ACCOUNT_LINE } from "../lib/data";
+import { linePriceFor, partyHasOptions, partyOptionById, recruitClosedForLine, recruitClosingSoon, withLiveCounts, VBANK_ACCOUNT_LINE } from "../lib/data";
 import { useMinuteNow } from "../lib/useMinuteNow";
 import { track } from "../lib/analytics";
 import PhotoGateModal from "../components/PhotoGateModal";
@@ -639,7 +639,10 @@ function CheckoutContent() {
       <Footer />
 
       {/* 사진 승인 전에는 결제할 수 없으므로 닫으면 마이페이지로 */}
-      <PhotoGateModal code={photoGate?.code ?? null} rejectReason={photoGate?.reason} from={checkoutPath} onClose={() => { setPhotoGate(null); router.push("/mypage/"); }} />
+      <PhotoGateModal code={photoGate?.code ?? null} rejectReason={photoGate?.reason} from={checkoutPath}
+        inCart={parties.length > 0 && parties.every(p => cart.some(c => c.partyId === p.id))}
+        closingSoon={!!now && parties.some(p => recruitClosingSoon(withLiveCounts(p, partyCounts[p.id]), optionIds[p.id], now))}
+        onClose={() => { setPhotoGate(null); router.push("/mypage/"); }} />
 
       {/* ── 무통장 입금 접수 완료 안내 모달 (v7.0) ─────────────────────────── */}
       <AnimatePresence>
