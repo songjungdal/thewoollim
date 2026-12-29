@@ -449,17 +449,14 @@ export function partyVisibility(
   return now.getTime() - event <= cutoffMs ? "ended" : "expired";
 }
 
-export const PARTICIPANTS = [
-  { id: 1, job: "Product Manager", age: "30대 초반", keywords: ["ENFJ", "와인", "전시회"], gender: "male" },
-  { id: 2, job: "소프트웨어 엔지니어", age: "20대 후반", keywords: ["INTJ", "독서", "러닝"], gender: "male" },
-  { id: 3, job: "브랜드 마케터", age: "30대 중반", keywords: ["ENTP", "미식", "골프"], gender: "female" },
-  { id: 4, job: "스타트업 CEO", age: "30대 초반", keywords: ["ENTJ", "테니스", "와인"], gender: "male" },
-  { id: 5, job: "초등교사", age: "20대 후반", keywords: ["ISFJ", "필라테스", "베이킹"], gender: "female" },
-  { id: 6, job: "마케팅 매니저", age: "30대 초반", keywords: ["ENFP", "여행", "사진"], gender: "female" },
-  { id: 7, job: "변리사", age: "30대 중반", keywords: ["ISTP", "등산", "위스키"], gender: "male" },
-  { id: 8, job: "프리랜서 작가", age: "20대 후반", keywords: ["INFP", "영화", "글쓰기"], gender: "female" },
-  { id: 9, job: "외국계 기업 회사원", age: "30대 초반", keywords: ["ESTJ", "크로스핏", "재테크"], gender: "male" },
-];
+/** 메인 "어울림 회원을 소개해요" 카드 한 장 — `/api/participants.php` 응답. 예시(가짜) 회원은 두지 않는다 */
+export type MemberCard = {
+  id: number;
+  job: string;
+  age: string;
+  keywords: string[];
+  gender: string;   // "male" | "female"
+};
 
 // 메인 FAQ(app/page.tsx #faq) — lead(굵은 한 줄 요약) → body(설명) → 항목별 추가 블록(steps·refund·chips·link) 순서로 보여준다.
 export type FaqItem = {

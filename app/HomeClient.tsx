@@ -16,7 +16,7 @@ import GalleryGrid from "./components/gallery/GalleryGrid";
 import GalleryAllSheet from "./components/gallery/GalleryAllSheet";
 import GalleryLightbox from "./components/gallery/GalleryLightbox";
 import type { GalleryItem } from "./components/gallery/types";
-import { PARTICIPANTS, FAQS, partyStockStatus, withLiveCounts, partyVisibility, partyRecruitState, stockWithRecruit, categoryLabel, partyTypeOf, PARTY_TYPES, type Party, type PartyType, type AllowedMaritalStatus } from "./lib/data";
+import { FAQS, partyStockStatus, withLiveCounts, partyVisibility, partyRecruitState, stockWithRecruit, categoryLabel, partyTypeOf, PARTY_TYPES, type Party, type PartyType, type AllowedMaritalStatus, type MemberCard } from "./lib/data";
 import { useAuth } from "./context/AuthContext";
 import { useParties, PARTIES_NOT_LOADED } from "./lib/useParties";
 import { daysUntil } from "./lib/refund";
@@ -78,6 +78,8 @@ const APPLY_TARGET_BADGE: Record<AllowedMaritalStatus, { label: string; tone: st
 };
 /** 참가자 마키 — 카드 1장이 지나가는 시간(초). 한 바퀴 = 카드 수 × 이 값이라 인원이 늘어도 흐르는 속도가 같다 */
 const PARTICIPANT_SEC_PER_CARD = 2;
+/** 마키 한 바퀴의 최소 카드 수 — 회원이 이보다 적으면 같은 목록을 이어 붙인다 */
+const MEMBER_LOOP_MIN = 10;
 /** 참가자 카드 키워드 칩 — 한 줄에 놓을 개수 */
 const KEYWORDS_PER_ROW = 3;
 /**
@@ -127,7 +129,8 @@ export default function HomeClient({ initialParties, endedAtBuild }: { initialPa
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
   // 화면에 보여줄 사진 — 관리자 사진이 없으면 기본 이미지 (그리드·전체보기·라이트박스 공통)
   const galleryShown = galleryItems.length > 0 ? galleryItems : GALLERY_FALLBACK;
-  const [liveMembers, setLiveMembers] = useState<typeof PARTICIPANTS>([]);
+  // 회원 소개 카드 — null = 아직 불러오는 중(자리만 잡아 둔다), [] = 회원이 없거나 불러오지 못함(구역을 숨긴다)
+  const [members, setMembers] = useState<MemberCard[] | null>(null);
   const { partyCounts } = useAuth();
   const LIVE_PARTIES = useParties(initialParties);
   const partiesLoaded = LIVE_PARTIES !== PARTIES_NOT_LOADED;
@@ -166,14 +169,15 @@ export default function HomeClient({ initialParties, endedAtBuild }: { initialPa
     };
   }, []);
 
-  // 실시간 신규 가입자 fetch (DB users 테이블 기반)
+  // 회원 소개 카드 fetch (DB users 테이블 기반, 프로필을 채운 가입 회원)
   useEffect(() => {
     let cancelled = false;
     const fetchParticipants = () => {
       fetch("/api/participants.php", { cache: "no-store" })
-        .then(r => r.ok ? r.json() : [])
-        .then((data) => { if (!cancelled && Array.isArray(data)) setLiveMembers(data); })
-        .catch(() => {});
+        .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then((data) => { if (!Array.isArray(data)) throw new Error("형식 오류"); if (!cancelled) setMembers(data); })
+        // 처음부터 못 불러오면 숨긴다. 이미 보여준 뒤 새로고침만 실패한 경우는 보던 회원을 그대로 둔다
+        .catch(() => { if (!cancelled) setMembers(prev => prev ?? []); });
     };
     fetchParticipants();
 
@@ -196,10 +200,11 @@ export default function HomeClient({ initialParties, endedAtBuild }: { initialPa
     };
   }, []);
 
-  // 실시간 가입자(최신) + 큐레이션 mock 데이터를 결합
-  const allParticipants = useMemo(
-    () => [...liveMembers, ...PARTICIPANTS],
-    [liveMembers]
+  // 마키 한 바퀴에 넣을 카드 — 실제 회원만. 회원이 적으면 같은 목록을 이어 붙여 빈칸 없이 흐르게 한다
+  const memberCount = members?.length ?? 0;
+  const memberLoop = useMemo(
+    () => members?.length ? Array.from({ length: Math.ceil(MEMBER_LOOP_MIN / members.length) }, () => members).flat() : [],
+    [members]
   );
 
   // 탭 [로테이션 소개팅 / 파티] = 파티 종류(매칭파티 / 솔로파티). 처음은 로테이션 소개팅.
@@ -1090,7 +1095,11 @@ export default function HomeClient({ initialParties, endedAtBuild }: { initialPa
           </div>
         </section>
 
-        {/* Participants List Section — 한 줄 마키(app/globals.css .participants-track / .participants-row) */}
+        {/* 회원 소개 — 한 줄 마키(app/globals.css .participants-track / .participants-row). 회원이 없거나 불러오지 못하면 숨긴다 */}
+        {members !== null && memberCount === 0 ? (
+          /* 숨겼을 때도 메뉴 "회원 소개"(/#participants)가 이 자리로 이동하도록 위치만 남긴다 */
+          <div id="participants" />
+        ) : (
         <section id="participants" className="py-16 md:py-24 bg-brand-lightgray overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 md:px-6 mb-8 md:mb-12">
             <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp} className="text-center">
@@ -1098,20 +1107,20 @@ export default function HomeClient({ initialParties, endedAtBuild }: { initialPa
                 <span className="w-1.5 h-1.5 rounded-full bg-brand-point" aria-hidden="true" />
                 실시간 업데이트
               </span>
-              <h2 className="text-3xl md:text-5xl font-bold mb-4 md:mb-6 tracking-tight">어떤 사람들이 오나요?</h2>
-              <p className="text-sm md:text-lg text-gray-500">철저한 심사를 거친, 매력적인 참가자들이 기다리고 있습니다.</p>
+              <h2 className="text-3xl md:text-5xl font-bold mb-4 md:mb-6 tracking-tight">어울림 회원을 소개해요</h2>
+              <p className="text-sm md:text-lg text-gray-500">본인인증을 마친 회원들의 직업과 관심사예요.</p>
             </motion.div>
           </div>
 
-          {/* v8.0 — 참가자 캐러셀이 /api/participants.php 응답으로 늘어나며 발생하는 깜빡임 차단 */}
-          <div className={`participants-track transition-opacity duration-500 ease-out ${contentReady ? "opacity-100" : "opacity-0"}`}>
+          {/* v8.0 — 회원 카드가 /api/participants.php 응답으로 늘어나며 발생하는 깜빡임 차단 */}
+          <div className={`participants-track min-h-[128px] md:min-h-[160px] transition-opacity duration-500 ease-out ${contentReady ? "opacity-100" : "opacity-0"}`}>
             {/* 같은 목록을 2번 이어 붙여 -50% 이동으로 끊김 없이 반복. pr = gap → 절반 지점이 정확히 카드 경계 */}
             <div
               className="participants-row flex items-stretch gap-3 md:gap-4 pr-3 md:pr-4 w-max"
-              style={{ animationDuration: `${allParticipants.length * PARTICIPANT_SEC_PER_CARD}s` }}
+              style={{ animationDuration: `${memberLoop.length * PARTICIPANT_SEC_PER_CARD}s` }}
             >
-              {[...allParticipants, ...allParticipants].map((p, idx) => {
-                const isCopy = idx >= allParticipants.length;
+              {[...memberLoop, ...memberLoop].map((p, idx) => {
+                const isCopy = idx >= memberCount;
                 const isMale = p.gender === "male";
                 return (
                   /* 카드 폭 = 내용(직업 줄·키워드 첫 줄 중 긴 쪽)에 맞춤 → 오른쪽이 비지 않음. 최대 폭을 넘는 직업만 말줄임 */
@@ -1151,6 +1160,7 @@ export default function HomeClient({ initialParties, endedAtBuild }: { initialPa
             </div>
           </div>
         </section>
+        )}
 
         {/* FAQ Accordion Section — 가운데 1단. 데이터·추가 블록은 app/lib/data.ts FAQS */}
         <section id="faq" className="py-16 md:py-32 px-4 md:px-6 bg-white">

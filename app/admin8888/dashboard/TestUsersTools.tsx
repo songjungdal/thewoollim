@@ -105,7 +105,7 @@ export default function TestUsersTools({ users, onChanged }: { users: Member[]; 
       if (!d?.ok) { alert(d?.error || "삭제에 실패했습니다."); return; }
       setResult(`삭제 ${d.deleted}명${d.cancelledBookings ? ` (예약 ${d.cancelledBookings}건 정리)` : ""}`);
       setSelected(prev => { const next = new Set(prev); emails.forEach(e => next.delete(e)); return next; });
-      // 메인 페이지 '실시간 참여자'·남은 자리 등 다른 탭에 즉시 알림 (기존 회원 삭제·취소와 같은 채널)
+      // 메인 페이지 '회원 소개'·남은 자리 등 다른 탭에 즉시 알림 (기존 회원 삭제·취소와 같은 채널)
       try {
         const ch = new BroadcastChannel("woollim_users");
         emails.forEach(email => ch.postMessage({ type: "deleted", email, at: Date.now() }));

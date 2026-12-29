@@ -44,7 +44,7 @@ export default function Header() {
             { href: "/#apply",        id: "apply",        label: "참여하기" },
             { href: "/#gallery",      id: "gallery",      label: "현장스케치" },
             { href: "/#reviews",      id: "reviews",      label: "후기게시판" },
-            { href: "/#participants", id: "participants", label: "실시간 참여자" },
+            { href: "/#participants", id: "participants", label: "회원 소개" },
             { href: "/#schedule",     id: "schedule",     label: "파티 일정" },
             { href: "/#faq",          id: "faq",          label: "FAQ" },
           ].map(item => (
@@ -95,7 +95,7 @@ export default function Header() {
           <Link href="/#apply" className="py-2.5" onClick={(e) => handleScroll(e, 'apply')}>참여하기</Link>
           <Link href="/#gallery" className="py-2.5" onClick={(e) => handleScroll(e, 'gallery')}>현장스케치</Link>
           <Link href="/#reviews" className="py-2.5" onClick={(e) => handleScroll(e, 'reviews')}>후기게시판</Link>
-          <Link href="/#participants" className="py-2.5" onClick={(e) => handleScroll(e, 'participants')}>실시간 참여자</Link>
+          <Link href="/#participants" className="py-2.5" onClick={(e) => handleScroll(e, 'participants')}>회원 소개</Link>
           <Link href="/#schedule" className="py-2.5" onClick={(e) => handleScroll(e, 'schedule')}>파티 일정</Link>
           <Link href="/#faq" className="py-2.5" onClick={(e) => handleScroll(e, 'faq')}>FAQ</Link>
           {mounted && isLoggedIn ? (
