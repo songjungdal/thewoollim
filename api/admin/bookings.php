@@ -8,6 +8,9 @@
  *  POST { action: "cancel",  email, bookingId } → status='cancelled' + party_counts -1 (atomic) + 참가확정이었으면 참가확정 인원 -1
  *    (참가 구성 예약은 예약에 저장된 sessionIds 회차 인원도 함께 -1 / confirm_vbank 는 그 회차마다 정원 검사 후 +1)
  *  POST { action: "cancel_full_refund", email, bookingId } → 카드결제 전액 Toss 즉시취소 + status='cancelled' + party_counts -1 (+ 참가확정 인원 -1, cancel 과 같음)
+ *  POST { action: "decline", email, bookingId, tossManual? } → [참가 거절] 전액 환불 (docs/specs/party-cancel-toss-manual-refund.md 7장).
+ *    토스가 취소를 거절하면 예약을 바꾸지 않고 { ok:false, tossFailed:true } — tossManual: true 로 다시 보내면 토스 직접 환불로 처리
+ *  POST { action: "manual_refund_done", email, bookingId } → 직접 환불 완료 ([토스 환불 완료]·[송금 완료], 파티 취소·참가 거절 공통)
  *
  *  'cancel' / 'cancel_full_refund' 공통: DB 상태 업데이트 성공 직후 _cancel_sms.php 의 notifyCancelSms() 로
  *  취소완료 알리고 문자 발송 (테스트/관리자 계정 제외, 실패해도 취소 처리 자체는 무중단).
@@ -77,11 +80,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email  = (string)($body['email']     ?? '');
     $bid    = (string)($body['bookingId'] ?? '');
 
-    if (!in_array($action, ['approve', 'cancel', 'confirm_vbank', 'approve_refund', 'cancel_full_refund'], true)) {
+    if (!in_array($action, ['approve', 'cancel', 'confirm_vbank', 'approve_refund', 'cancel_full_refund', 'decline', 'manual_refund_done'], true)) {
         http_response_code(400);
         echo json_encode(['ok' => false, 'error' => 'unknown action']);
         exit;
     }
+    // ─── action === 'decline' / 'manual_refund_done' — 참가 거절 전액 환불, 직접 환불 완료 (명세 7-3) ───
+    if ($action === 'decline' || $action === 'manual_refund_done') {
+        require_once __DIR__ . '/_party_cancel.php';
+        ignore_user_abort(true);
+        if (!partyCancelLock()) jsonFail('다른 취소·환불 처리가 진행 중입니다. 잠시 후 다시 시도해주세요.', 409);
+        $email   = normalizeEmail($email);
+        $adminId = (string)($_SESSION['adminId'] ?? '?');
+        $partyId = null;
+        foreach (loadBookings($email) as $b) {
+            if (is_array($b) && $bid !== '' && (string)($b['id'] ?? '') === $bid) { $partyId = (string)($b['partyId'] ?? ''); break; }
+        }
+        if ($partyId === null) jsonFail('예약을 찾을 수 없습니다.');
+        $party = partyCancelFindParty($partyId) ?? ['id' => $partyId];   // 지워진 파티의 예약도 환불은 끝낼 수 있게
+
+        if ($action === 'manual_refund_done') {
+            $done = finishManualRefund($party, $email, $bid, $adminId);
+            if (is_string($done)) jsonFail($done);
+            jsonOut(['ok' => true, 'manualRefund' => $done['booking']['manualRefund']]);
+        }
+
+        if (partyIsCancelled($party)) jsonFail('취소된 파티의 예약입니다. [파티 관리]의 "취소된 파티" 상자에서 처리해주세요.');
+        $r = declineBooking($party, $email, $bid, ($body['tossManual'] ?? false) === true);
+        if (!$r['ok']) jsonOut(['ok' => false, 'error' => $r['error'], 'tossFailed' => $r['tossFailed']]);
+
+        require_once __DIR__ . '/_log_detail.php';
+        $rel = $r['release'];
+        $method = ['card' => '카드 결제 취소(토스)', 'card_manual' => '토스 직접 환불 필요', 'vbank_paid' => '무통장 — 관리자가 직접 송금'][$r['kind']];
+        $logDetail = adminLogBookingDetail($email, $r['before'], [
+            '환불 금액' => number_format($r['amount']) . '원 (전액)',
+            '환불 방식' => $r['amount'] > 0 ? $method : '결제 금액 0원 — 환불 없음',
+            '신청 인원' => adminLogCountResult($r['before'], $partyId !== '' && $rel['wasCounted']),
+            '참가확정 인원' => adminLogSeatResult($r['before'], $rel['heldSeat']),
+            '쿠폰 복원' => adminLogCouponResult($r['before']),
+        ]);
+        logAdminActivity('update', 'booking', $bid,
+            '참가 거절(전액 환불) — 회원 ' . ($logDetail['회원'] ?? $email) . ', 파티 ' . ($logDetail['파티'] ?? "#{$partyId}") . ", {$method}, {$r['amount']}원",
+            ['status' => $r['before']['status'] ?? ''], ['status' => 'cancelled'], $logDetail);
+        jsonOut(['ok' => true, 'refundAmount' => $r['amount'], 'kind' => $r['kind'], 'manual' => $r['manual']]);
+    }
+
     $bookings = loadBookings($email);
 
     // ─── action === 'confirm_vbank' — 무통장 입금 확인 (v7.0 / v5.9) ──────────────

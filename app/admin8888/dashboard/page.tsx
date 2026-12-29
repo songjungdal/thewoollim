@@ -50,6 +50,8 @@ type BookingRow = {
   refundRequestRate?: number;   // 취소요청한 날 기준 환불 비율 (서버 저장, 승인 시 이 금액으로 환불)
   refundRequestAmount?: number; // 취소요청한 날 기준 환불 금액
   refundAmount?: number;        // 실제 환불액 (환불 완료 건)
+  cancelReason?: string;        // 'party_cancelled'(파티 취소) | 'participation_declined'(참가 거절)
+  manualRefund?: { method?: string; amount: number; status: string; tossOrderId?: string }; // 직접 환불 (토스 상점관리자·무통장 송금)
 };
 type TabKey = "members" | "bookings" | "parties" | "coupons" | "company" | "hero" | "gallery" | "reviews" | "logs" | "cancel_requests" | "memos" | "verifications" | "paylinks";
 /** 인증 심사 요약 — api/admin/verifications.php?summary=1 (회원 관리 표·확인할 업무) */
@@ -266,7 +268,7 @@ function RemarksButton({ userName, items }: { userName: string; items: BookingRe
   );
 }
 
-function BookingTable({ label, toneClass, rows, party, remarks, onApprove, onCancel, onConfirmVBank, onFullRefund, showOption = false }: {
+function BookingTable({ label, toneClass, rows, party, remarks, onApprove, onCancel, onConfirmVBank, onFullRefund, onDecline, onManualRefundDone, tossFailedIds, showOption = false }: {
   showOption?: boolean;   // 참가 구성이 있는 솔로파티 — 신청자 줄마다 항목 이름 열
   label: string;
   toneClass: string;
@@ -277,6 +279,9 @@ function BookingTable({ label, toneClass, rows, party, remarks, onApprove, onCan
   onCancel: (email: string, bookingId: string) => void;
   onConfirmVBank: (email: string, bookingId: string, defaultAmount: number) => void;
   onFullRefund: (email: string, bookingId: string) => void;
+  onDecline: (b: BookingRow, amount: number, tossManual?: boolean) => void;
+  onManualRefundDone: (b: BookingRow) => void;
+  tossFailedIds: Set<string>;   // 참가 거절에서 토스 취소가 거절된 예약 — [토스 직접 환불로 처리] 표시
 }) {
   // 카운트는 cancelled 제외 — 취소자는 아래 테이블 행에 line-through 로 보존만 됨.
   const activeCount = rows.filter(r => r.status !== "cancelled").length;
@@ -302,6 +307,8 @@ function BookingTable({ label, toneClass, rows, party, remarks, onApprove, onCan
               const isCancelled = b.status === "cancelled";
               const meta = STATUS_LABEL[b.status] || STATUS_LABEL.paid_pending_profile;
               const confirmed = b.status === "confirmed";
+              const declineAmount = Math.max(0, (b.total ?? 0) - (b.refundAmount ?? 0));
+              const tossRefund = b.manualRefund?.method === "toss";
               const birth = (b.userBirthDate ?? "").slice(0, 10) || "-";
               return (
                 <tr key={b.id} className={`border-t border-gray-100 transition-colors ${isCancelled
@@ -341,10 +348,23 @@ function BookingTable({ label, toneClass, rows, party, remarks, onApprove, onCan
                         <CreditCard size={11} /> 결제확인
                       </button>
                     ) : (
+                      <div className="flex items-center gap-1.5">
                       <button onClick={() => onApprove(b.userEmail, b.id)}
                         className="inline-flex items-center gap-1 bg-brand-point text-brand-black px-2.5 md:px-3 py-1.5 rounded-lg text-xs font-black hover:brightness-95 transition-all min-h-11 md:min-h-0">
                         <CheckCircle2 size={11} /> 참가확정
                       </button>
+                      {/* 참가 거절 — 전액 환불 (docs/specs/party-cancel-toss-manual-refund.md 7-3) */}
+                      <button type="button" onClick={() => onDecline(b, declineAmount)} data-testid="booking-decline"
+                        className="inline-flex items-center gap-1 border border-gray-300 bg-white text-gray-700 px-2.5 md:px-3 py-1.5 rounded-lg text-xs font-black hover:bg-gray-100 transition-all min-h-11 md:min-h-0">
+                        참가 거절
+                      </button>
+                      {tossFailedIds.has(b.id) && (
+                        <button type="button" onClick={() => onDecline(b, declineAmount, true)} data-testid="decline-toss-manual"
+                          className="inline-flex items-center gap-1 bg-danger text-white px-2.5 md:px-3 py-1.5 rounded-lg text-xs font-black hover:brightness-95 transition-all min-h-11 md:min-h-0">
+                          토스 직접 환불로 처리
+                        </button>
+                      )}
+                      </div>
                     )}
                   </td>
                   {/* 쿠폰사용 — 결제 때 이 예약에 적용된 쿠폰 코드. 쓰지 않았으면 빈칸 */}
@@ -366,13 +386,14 @@ function BookingTable({ label, toneClass, rows, party, remarks, onApprove, onCan
                        2) 취소완료: booking status === 'cancelled'
                        3) 취소(버튼): 그 외 (정상 active 회원의 진행/완료 booking) */}
                   <td className="px-3 py-2.5 md:py-3 md:border-l md:border-gray-200">
+                    <div className="flex items-center gap-1.5">
                     {b.userStatus === "withdrawn" ? (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-black bg-gray-200 text-black">
                         회원탈퇴
                       </span>
                     ) : isCancelled ? (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-black bg-red-100 text-red-700">
-                        <X size={11} /> 취소 완료
+                        <X size={11} /> {b.cancelReason === "participation_declined" ? "참가 거절" : "취소 완료"}
                       </span>
                     ) : (
                       <div className="flex items-center gap-1.5">
@@ -402,6 +423,17 @@ function BookingTable({ label, toneClass, rows, party, remarks, onApprove, onCan
                         </button>
                       </div>
                     )}
+                    {/* 직접 환불이 남은 예약 (파티 취소·참가 거절) */}
+                    {isCancelled && b.manualRefund && (b.manualRefund.status === "done" ? (
+                      <span className="text-xs font-bold text-emerald-700">{tossRefund ? "토스 환불 완료" : "송금 완료"}</span>
+                    ) : (
+                      <button type="button" onClick={() => onManualRefundDone(b)} data-testid="booking-manual-refund-done"
+                        title={tossRefund ? `토스 주문번호 ${b.manualRefund.tossOrderId || "-"}` : undefined}
+                        className="inline-flex items-center gap-1 bg-brand-black text-white px-2.5 py-1.5 rounded-lg text-xs font-black hover:bg-brand-point hover:text-black transition-colors min-h-11 md:min-h-0">
+                        {tossRefund ? "토스 환불 완료" : "송금 완료"}
+                      </button>
+                    ))}
+                    </div>
                   </td>
                 </tr>
               );
@@ -1427,6 +1459,57 @@ export default function AdminDashboard() {
     }
   };
 
+  // 참가 거절 — 남은 날과 관계없이 전액 환불. 토스가 취소를 거절하면 그 줄에 [토스 직접 환불로 처리]가 나온다
+  const [tossFailedIds, setTossFailedIds] = useState<Set<string>>(new Set());
+  const refundBusy = useRef(false);
+  const postBooking = async (body: Record<string, unknown>) => {
+    const res = await fetch("/api/admin/bookings.php", {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    return (await res?.json().catch(() => null)) ?? { ok: false, error: "네트워크 오류 — 화면을 새로고침해 처리되었는지 확인해주세요." };
+  };
+  const declineBooking = async (b: BookingRow, amount: number, tossManual = false) => {
+    if (refundBusy.current) return;
+    const extra = tossManual
+      ? "\n\n예약은 바로 취소되고, 환불은 토스 상점관리자에서 직접 해야 합니다. 환불한 뒤 [토스 환불 완료]를 눌러주세요."
+      : b.paymentMethod === "vbank" ? "\n\n무통장 입금은 계좌를 받아 직접 송금한 뒤 [송금 완료]를 눌러주세요." : "";
+    if (!confirm(`${b.userName}님의 참가를 거절하고 ${amount.toLocaleString()}원을 전액 환불합니다. 안내 문자가 발송됩니다.${extra}`)) return;
+    refundBusy.current = true;
+    try {
+      const d = await postBooking({ action: "decline", email: b.userEmail, bookingId: b.id, tossManual });
+      setTossFailedIds(prev => { const n = new Set(prev); if (d.tossFailed) n.add(b.id); else n.delete(b.id); return n; });
+      if (d.ok) {
+        try { new BroadcastChannel("woollim_party_counts").postMessage({ at: Date.now() }); } catch { }
+        alert(d.manual ? "참가 거절 처리했습니다. 환불은 직접 해야 합니다." : `참가 거절 처리했습니다. (환불 ₩${(d.refundAmount ?? 0).toLocaleString()})`);
+        await loadAll();
+      } else {
+        alert(d.tossFailed
+          ? `${d.error}\n\n예약은 바뀌지 않았고 문자도 보내지 않았습니다. 토스 상점관리자에서 직접 환불하려면 그 줄의 [토스 직접 환불로 처리]를 눌러주세요.`
+          : d.error || "참가 거절 처리 실패");
+      }
+    } finally {
+      refundBusy.current = false;
+    }
+  };
+  // 직접 환불 완료 — 토스 상점관리자 환불 / 무통장 송금 (파티 취소·참가 거절)
+  const finishManualRefund = async (b: BookingRow) => {
+    if (refundBusy.current || !b.manualRefund) return;
+    const money = `${b.manualRefund.amount.toLocaleString()}원`;
+    if (!confirm(b.manualRefund.method === "toss"
+      ? `${b.userName}님의 카드 결제 ${money}을 토스 상점관리자에서 취소했나요?\n토스 주문번호: ${b.manualRefund.tossOrderId || "-"}\n\n환불 완료 문자를 보냅니다.`
+      : `${b.userName}님에게 ${money} 송금을 마쳤나요?\n은행에서 직접 송금한 뒤 눌러주세요.`)) return;
+    refundBusy.current = true;
+    try {
+      const d = await postBooking({ action: "manual_refund_done", email: b.userEmail, bookingId: b.id });
+      if (!d.ok) alert(d.error || "완료로 표시하지 못했습니다.");
+      await loadAll();
+    } finally {
+      refundBusy.current = false;
+    }
+  };
+
   // 취소요청 승인(환불 처리) — 카드: Toss 취소 API / 무통장: 상태만 변경. 인원 카운트는 미변경 (v7.0)
   const approveCancelRequest = async (email: string, bookingId: string, isVbank: boolean) => {
     if (!confirm("환불을 진행하겠습니까?")) return;
@@ -2245,8 +2328,8 @@ export default function AdminDashboard() {
                                 </button>
                               </div>
                               {/* 본문 — 기존 BookingTable 그대로 (취소/참가확정 핸들러 무변경) */}
-                              <BookingTable label="남성 신청자" toneClass="bg-info/10 text-info" rows={males} party={party} remarks={remarksByBookingId}onApprove={approveBooking} onCancel={cancelBooking} onConfirmVBank={confirmVBankBooking} onFullRefund={cancelBookingFullRefund} showOption={(adminPartyRows[pid]?.options?.length ?? 0) > 0} />
-                              <BookingTable label="여성 신청자" toneClass="bg-rose-100 text-rose-700" rows={females} party={party} remarks={remarksByBookingId}onApprove={approveBooking} onCancel={cancelBooking} onConfirmVBank={confirmVBankBooking} onFullRefund={cancelBookingFullRefund} showOption={(adminPartyRows[pid]?.options?.length ?? 0) > 0} />
+                              <BookingTable label="남성 신청자" toneClass="bg-info/10 text-info" rows={males} party={party} remarks={remarksByBookingId}onApprove={approveBooking} onCancel={cancelBooking} onConfirmVBank={confirmVBankBooking} onFullRefund={cancelBookingFullRefund} onDecline={declineBooking} onManualRefundDone={finishManualRefund} tossFailedIds={tossFailedIds} showOption={(adminPartyRows[pid]?.options?.length ?? 0) > 0} />
+                              <BookingTable label="여성 신청자" toneClass="bg-rose-100 text-rose-700" rows={females} party={party} remarks={remarksByBookingId}onApprove={approveBooking} onCancel={cancelBooking} onConfirmVBank={confirmVBankBooking} onFullRefund={cancelBookingFullRefund} onDecline={declineBooking} onManualRefundDone={finishManualRefund} tossFailedIds={tossFailedIds} showOption={(adminPartyRows[pid]?.options?.length ?? 0) > 0} />
                             </motion.div>
                           )}
                         </AnimatePresence>

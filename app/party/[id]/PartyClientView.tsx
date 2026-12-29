@@ -994,8 +994,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                     <strong className="font-black text-brand-point-ink">사전 승인제 운영</strong>
                     {" · "}
                     {/* 솔로파티는 프로필 카드를 받지 않으므로 "운영진 확인" (2026-10-21 사용자 결정) */}
-                    <span className="md:hidden">결제 후 {partyType === "solo" ? "운영진" : "프로필"} 확인을 거쳐 참가확정</span>
-                    <span className="hidden md:inline">결제 후 {partyType === "solo" ? "운영진" : "프로필"} 확인을 거쳐 참가가 확정됩니다.</span>
+                    결제 후 {partyType === "solo" ? "운영진" : "프로필"} 확인을 거쳐 참가확정
+                    {" · "}
+                    <strong className="font-black text-brand-black">거절 시 전액 환불</strong>
                   </span>
                   <ChevronDown className={`size-4 flex-shrink-0 text-gray-400 transition-transform ${beforeApplyOpen ? "rotate-180" : ""}`} aria-hidden />
                 </button>
