@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Camera, ShieldCheck } from "lucide-react";
 import {
-  JOB_STATUS_LABEL, PHOTO_STATUS_LABEL, fetchVerificationState,
+  JOB_STATUS_LABEL, PHOTO_STATUS_LABEL,
   type JobStatus, type PhotoStatus, type VerificationState,
 } from "../lib/verification";
 
@@ -26,13 +25,7 @@ const JOB_TONE: Record<JobStatus, string> = {
  * 사진 심사 상태(미제출/심사 중/승인/반려+사유)와 직업 인증 상태(미인증/심사 중/인증 완료+표시 직업/반려+사유).
  * 사진 교체·서류 제출은 /verification/ 에서 한다. 상태를 불러오지 못하면 그리지 않는다.
  */
-export default function VerificationSection() {
-  const [s, setS] = useState<VerificationState | null>(null);
-
-  useEffect(() => {
-    fetchVerificationState().then(setS);
-  }, []);
-
+export default function VerificationSection({ state: s }: { state: VerificationState | null }) {
   if (!s) return null;
   const { photo, job } = s;
 

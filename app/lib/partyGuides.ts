@@ -1,10 +1,11 @@
 /**
  * 파티 상세 고정 안내 문구 — 파티 종류별 (docs/specs/party-solo-guide.md 5·6장).
  *  - "신청 전 꼭 확인해주세요" 박스, "참가 신청 방법" 단계, "필수 확인 사항" 목록
- *  - 매칭파티 문구는 이전에 PartyClientView.tsx 에 고정돼 있던 문구를 그대로 옮긴 것이다 (한 글자도 바꾸지 않음).
- *  - 솔로파티 문구는 명세 6장 그대로. 파티마다 다른 내용은 소개글(detail.about)에 쓴다.
+ *  - 매칭파티 문구는 이전에 PartyClientView.tsx 에 고정돼 있던 문구를 옮긴 것, 솔로파티 문구는 명세 6장.
+ *  - "참가 신청 방법" 단계는 2026-12-29 실제 신청 순서로 바꿨다 (docs/specs/homepage-improvement-2026-12.md PR 6). 파티마다 다른 내용은 소개글(detail.about)에 쓴다.
  */
 import type { PartyType } from "./data";
+import { REVIEW_TIME_NOTICE } from "./verification";
 
 /** 강조(굵게) 구간을 나눠 둔 한 문단 */
 export type GuideText = { text: string; strong?: boolean }[];
@@ -19,7 +20,21 @@ export type PartyGuide = {
   notices: GuideNotice[];        // 필수 확인 사항 (onlyWithSessions: 회차가 있는 파티에서만)
 };
 
-/** 참가 신청 방법 3단계 참고 박스 — 취소·환불 안내 (2026-10-21 문구 변경, docs/specs/party-detail-relayout.md D-8) */
+/** 신청 순서 앞 두 단계 — 두 종류 공통 (2026-12-29, docs/specs/homepage-improvement-2026-12.md PR 6) */
+const FIRST_STEPS: GuideStep[] = [
+  {
+    title: "회원가입·본인인증",
+    desc: "휴대폰 본인인증으로 가입해 주세요. 만 19세 이상만 가입할 수 있습니다.",
+    note: null,
+  },
+  {
+    title: "사진 심사 (처음 한 번)",
+    desc: "사진 2장을 등록하면 운영진이 직접 확인합니다. 사진은 운영진만 보며, 한 번 승인되면 다음 파티부터는 바로 결제할 수 있습니다.",
+    note: REVIEW_TIME_NOTICE,
+  },
+];
+
+/** 마지막 단계 참고 박스 — 취소·환불 안내 (2026-10-21 문구 변경, docs/specs/party-detail-relayout.md D-8) */
 const REFUND_NOTE = "남녀 성비 미달 또는 주최 측의 사정으로 모임이 취소될 경우, 참가비는 100% 전액 환불 처리됩니다.";
 const PHOTO_NOTICE: GuideNotice = {
   title: "현장 기록 및 마케팅 활용 안내",
@@ -39,18 +54,19 @@ export const PARTY_GUIDES: Record<PartyType, PartyGuide> = {
       { text: "이 이루어집니다. 참가 확정 및 안내 문자는 확정 시점에 맞춰 순차적으로 발송됩니다." },
     ],
     steps: [
+      ...FIRST_STEPS,
       {
-        title: "파티 카드를 확인하고 결제하기",
-        desc: "파티 카드의 일시, 장소, 연령대를 확인하고 결제해주세요.",
+        title: "결제",
+        desc: "파티의 일시, 장소, 연령대를 확인하고 결제해 주세요.",
         note: null,
       },
       {
-        title: "프로필 카드 작성하기",
+        title: "프로필 카드 작성",
         desc: "프로필 카드 작성을 완료해야 참가확정을 받으실 수 있습니다.",
         note: "마이페이지의 내 예약 현황에서 현재 참가 확정 여부를 확인하실 수 있습니다.",
       },
       {
-        title: "파티 참가확정 확인 후 방문하기",
+        title: "참가 확정",
         desc: "참가확정이 되어야만 참석 가능하오니 알림 문자나 참가 확정 여부를 꼭 확인해주세요!",
         note: REFUND_NOTE,
       },
@@ -92,19 +108,15 @@ export const PARTY_GUIDES: Record<PartyType, PartyGuide> = {
       { text: " 문자를 보내드립니다. 참가 확정 및 안내 문자는 확정 시점에 맞춰 순차적으로 발송됩니다." },
     ],
     steps: [
+      ...FIRST_STEPS,
       {
-        title: "파티 확인하고 결제하기",
+        title: "결제",
         desc: "일시·장소·참가 대상을 확인하고, 참가 항목(1부·2부 등)이 있다면 원하는 항목을 골라 결제해 주세요.",
         note: null,
       },
       {
-        title: "참가 확정 문자 확인하기",
-        desc: "결제하시면 [확정 대기 중] 상태가 되고, 운영진 확인 후 참가 확정 문자를 보내드립니다. 별도의 프로필 작성은 필요 없습니다.",
-        note: "마이페이지의 내 예약 현황에서 참가 확정 여부를 확인하실 수 있습니다.",
-      },
-      {
-        title: "신분증 챙겨서 방문하기",
-        desc: "참가가 확정되면, 신청하신 파티(회차) 시작 시각에 맞춰 신분증을 지참하고 방문해 주세요.",
+        title: "참가 확정",
+        desc: "결제하시면 [확정 대기 중] 상태가 되고, 운영진 확인 후 참가 확정 문자를 보내드립니다. 확정 여부는 마이페이지의 내 예약 현황에서도 볼 수 있습니다. 확정되면 신청하신 파티(회차) 시작 시각에 맞춰 신분증을 지참하고 방문해 주세요.",
         note: REFUND_NOTE,
       },
     ],
