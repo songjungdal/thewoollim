@@ -14,6 +14,7 @@ import MembershipSection from "./MembershipSection";
 import VerificationSection from "./VerificationSection";
 import { useParties, PARTIES_NOT_LOADED } from "../lib/useParties";
 import { useMinuteNow } from "../lib/useMinuteNow";
+import { withRedirect } from "../lib/verification";
 import { partyStockStatus, recruitClosedForLine, withLiveCounts, linePriceFor, basePriceForGender, partyHasDiscount, partyHasOptions, partyOptionById, dateOnly, partyVisibility, VBANK_INFO, COUPON_DISABLED_MESSAGE, type Party } from "../lib/data";
 
 // 관리자 페이지의 신청자 상태 배지 규격과 동일한 색상 조합 사용 (admin8888/dashboard STATUS_LABEL)
@@ -229,7 +230,7 @@ export default function MyPage() {
 
   useEffect(() => {
     if (mounted && !isLoggedIn) {
-      router.push("/login?redirect=/mypage");
+      router.push(withRedirect("/login/", window.location.hash === "#cart" ? "/mypage/#cart" : "/mypage/"));
     }
   }, [mounted, isLoggedIn, router]);
 
@@ -244,7 +245,7 @@ export default function MyPage() {
       if (!ok) {
         alert("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
         logout();
-        router.push("/login?redirect=/mypage");
+        router.push(withRedirect("/login/", window.location.hash === "#cart" ? "/mypage/#cart" : "/mypage/"));
       }
     })();
   }, [mounted, isLoggedIn, verifySession, logout, router]);
