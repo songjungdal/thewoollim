@@ -65,7 +65,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## 4. 화면(Next.js) 작성 규칙
 
 - **정적 export 제약**: 요청마다 서버에서 실행되는 기능은 쓸 수 없다(Server Actions, middleware, 요청 시점 렌더링, `cookies()`·`headers()`, 이미지 최적화 등). 확신이 없으면 `node_modules/next/dist/docs/`에서 static export 제약을 확인한다. 서버 로직이 필요하면 PHP API로 만든다.
-- **동적 경로**는 `generateStaticParams`로 미리 만든 경로만 존재한다. 파티 상세(`app/party/[id]/page.tsx`)는 id 1~500과 빌드 시점에 있는 실제 파티 id를 만든다. 빌드 뒤에 새로 만든 501번 이후 파티는 다음 배포 전까지 상세 페이지가 없다.
+- **동적 경로**는 `generateStaticParams`로 미리 만든 경로만 존재한다. 파티 상세(`app/party/[id]/page.tsx`)는 id 1~500과 빌드 시점에 있는 실제 파티 id를 만든다. 빌드 뒤에 새로 만든 501번 이후 파티는 다음 배포나 일정 자동 갱신(매일 04:17) 전까지 상세 페이지가 없다.
 - **데이터 호출**: 화면이 열린 뒤 `fetch("/api/....php")`로 받는다. 로그인이 필요한 호출은 기존 코드처럼 `credentials: "include"`, `cache: "no-store"`를 쓴다.
   - 예외: 파티 목록은 빌드할 때도 한 번 받아(`app/lib/buildParties.ts`) 메인·파티 상세 정적 HTML과 검색엔진용 제목·구조화 데이터를 만든다. 받지 못하면 예시 데이터 없이 "불러오는 중"으로 만든다. 예시(가짜) 데이터를 정적 HTML에 넣지 않는다.
 - **주소**: `trailingSlash: true`라서 내부 링크는 `/mypage/`처럼 `/`로 끝낸다.
@@ -202,8 +202,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## 13. 운영 배포 규칙
 
-운영 배포는 GitHub Actions 워크플로 `.github/workflows/deploy.yml`("Deploy (manual)")로만 한다. 절차와 설정은 `docs/DEPLOYMENT.md`를 따른다.
+코드 배포는 GitHub Actions 워크플로 `.github/workflows/deploy.yml`("Deploy (manual)")로만 한다. 절차와 설정은 `docs/DEPLOYMENT.md`를 따른다.
 
+- **예외 — 일정 자동 갱신**(대표 승인 2026-12-30, `docs/specs/schedule-auto-refresh.md`): `.github/workflows/refresh-schedule.yml`("Refresh schedule")이 매일 04:17(한국 시간)에 사람 확인 없이 일정 파일(메인·회차 상세 HTML, `sitemap.xml`)만 새로 만들어 올린다. 운영 중인 커밋(`build-info.json`)으로만 빌드하고, 일정이 아닌 파일이 바뀌면 멈춘다. 허용 목록·멈추는 조건은 사용자 승인 없이 넓히지 않는다. 아래 조건 (a)~(d)와 "지난 배포 커밋"은 `deploy.yml` 실행에만 해당한다.
 - 서버에 직접 SSH·rsync 로 배포하지 않는다. 서버 접속, AWS 설정 변경은 사용자의 명시적 허락 없이는 하지 않는다.
 - 배포 대상은 PR 로 리뷰되어 `main`에 병합된 코드뿐이다.
 - 작업을 마치고 PR을 병합했으면 사용자가 "배포해"라고 하지 않아도 아래 절차대로 바로 배포한다(9장). 사용자가 "PR까지만" 또는 "배포하지 마"라고 했으면 배포하지 않는다.
