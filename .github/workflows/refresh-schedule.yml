@@ -1,6 +1,7 @@
 # 어울림 일정 갱신 — 검색엔진·링크 공유용 화면의 일정만 새로 만든다 (docs/specs/schedule-auto-refresh.md)
 #
-# 실행: GitHub 저장소 → Actions → "Refresh schedule" → Run workflow
+# 매일 04:17(한국 시간)에 저절로 실행된다 — 대표 승인 2026-12-30.
+# 직접 실행: GitHub 저장소 → Actions → "Refresh schedule" → Run workflow
 #   check  서버와 비교해 무엇이 바뀌는지만 본다 (서버 변경 없음)
 #   apply  일정 파일만 바뀌었을 때 백업 → 반영 → 상태 확인
 #
@@ -14,6 +15,9 @@
 name: Refresh schedule
 
 on:
+  schedule:
+    # 매일 04:17 (한국 시간) = 19:17 UTC. GitHub 사정으로 늦게 시작할 수 있다. 예약 실행은 항상 apply
+    - cron: "17 19 * * *"
   workflow_dispatch:
     inputs:
       mode:
