@@ -475,7 +475,7 @@ jobs:
         run: |
           [ "$DEPLOY_UNLOCKED" = "true" ] || { echo "::error::실제 반영이 잠겨 있습니다 (DEPLOY_UNLOCKED=false)."; exit 1; }
           [ "$CONFIRM" = "ROLLBACK" ] || { echo "::error::확인 문구(confirm)에 ROLLBACK 을 입력해야 합니다."; exit 1; }
-          [[ "$BACKUP_NAME" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}\.(frontend|api)\.tar\.gz$ ]] \
+          [[ "$BACKUP_NAME" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}\.(frontend|api|refresh)\.tar\.gz$ ]] \
             || { echo "::error::backup_name 형식이 올바르지 않습니다 (예: 20261008-120000-abc1234.frontend.tar.gz)."; exit 1; }
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

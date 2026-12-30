@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { partyVisibility, type Party } from "./lib/data";
+import { getBuildTimeParties } from "./lib/buildParties";
+import { partyVisibility } from "./lib/data";
 
 /**
  * 어울림 sitemap.xml
@@ -32,25 +33,11 @@ const STATIC_PATHS: { path: string; priority: number; changeFrequency: MetadataR
   { path: "/report",      priority: 0.4, changeFrequency: "yearly" },
 ];
 
-/** 빌드 시점에 활성 파티 id 목록을 운영 API 에서 가져온다. 실패해도 빌드가 깨지지 않도록 best-effort. */
-async function fetchActivePartyIds(): Promise<string[]> {
-  try {
-    const res = await fetch(`${SITE_URL}/api/parties.php`);
-    if (!res.ok) return [];
-    const data: unknown = await res.json();
-    if (!Array.isArray(data)) return [];
-    return data
-      .filter((p): p is Party =>
-        !!p && typeof p === "object" &&
-        partyVisibility(p as Pick<Party, "calendarDate" | "dateString">) === "active" &&
-        !(p as { cancelledAt?: unknown }).cancelledAt   // 취소된 파티 제외
-      )
-      .map((p) => String((p as { id: unknown }).id ?? ""))
-      .filter((id) => id !== "");
-  } catch {
-    // 네트워크/파싱 실패 시 파티 경로는 생략하고 정적 경로만으로 sitemap 생성
-    return [];
-  }
+/** 빌드 시점에 활성 파티 id 목록 — 취소된 파티 제외. 일정을 못 받으면 빈 목록(정적 경로만으로 생성) */
+async function activePartyIds(): Promise<string[]> {
+  return ((await getBuildTimeParties()) ?? [])
+    .filter(p => partyVisibility(p) === "active" && !p.cancelledAt)
+    .map(p => p.id);
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -63,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: s.priority,
   }));
 
-  const partyIds = await fetchActivePartyIds();
+  const partyIds = await activePartyIds();
   const partyEntries: MetadataRoute.Sitemap = partyIds.map((id) => ({
     url: `${SITE_URL}/party/${id}/`,
     lastModified: now,
