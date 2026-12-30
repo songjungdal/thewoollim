@@ -30,7 +30,9 @@ case "$ACTION" in
       echo "백업에 보호 대상 파일이 들어 있어 복원을 중단합니다." >&2; exit 1
     fi
     sudo -n tar -xzf "$FILE" -C "$WEB_ROOT"
-    echo "복원 완료: $NAME"
+    # 되돌린 화면을 일정 자동 갱신이 다시 덮어쓰지 않도록 기준 파일을 지운다 (다음 일반 배포 때 다시 생긴다)
+    sudo -n rm -f -- "$WEB_ROOT/build-info.json"
+    echo "복원 완료: $NAME (일정 자동 갱신은 다음 일반 배포 전까지 멈춤)"
     ;;
   *) echo "알 수 없는 동작: $ACTION" >&2; exit 1 ;;
 esac

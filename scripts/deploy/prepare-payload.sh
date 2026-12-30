@@ -33,6 +33,9 @@ done
 cp scripts/deploy/frontend.rsync-filter scripts/deploy/api.rsync-filter "$DEST/"
 cp scripts/deploy/remote-backup.sh scripts/deploy/remote-apply.sh scripts/deploy/remote-rollback.sh "$DEST/"
 
+# 지금 운영 화면이 어느 커밋인지 — 일정 자동 갱신이 읽는다 (docs/specs/schedule-auto-refresh.md). 공개되므로 커밋만 적는다
+printf '{"commit":"%s"}\n' "$(git rev-parse HEAD)" > "$DEST/out/build-info.json"
+
 # 3) 금지 파일 검사 (2차 안전장치)
 FORBIDDEN_REGEX='(^|/)(db-config|sms-config|oauth-config|portone-config|toss-config)\.php$|(^|/)api/data/|(^|/)sessions/|\.pem$|(^|/)\.env'
 if (cd "$DEST" && find . -type f | sed 's#^\./##' | grep -E "$FORBIDDEN_REGEX"); then
