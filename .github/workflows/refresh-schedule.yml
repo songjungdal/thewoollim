@@ -1,0 +1,212 @@
+# 어울림 일정 갱신 — 검색엔진·링크 공유용 화면의 일정만 새로 만든다 (docs/specs/schedule-auto-refresh.md)
+#
+# 실행: GitHub 저장소 → Actions → "Refresh schedule" → Run workflow
+#   check  서버와 비교해 무엇이 바뀌는지만 본다 (서버 변경 없음)
+#   apply  일정 파일만 바뀌었을 때 백업 → 반영 → 상태 확인
+#
+# 안전장치
+#   - main 최신이 아니라 "지금 운영 중인 커밋"(사이트의 build-info.json)으로 만든다 → 배포하지 않은 코드는 나가지 않는다
+#   - 롤백하면 build-info.json 이 지워져 다음 일반 배포 전까지 멈춘다
+#   - 일정 조회 실패·0건, 일정이 아닌 파일의 변경, 삭제가 있으면 아무것도 올리지 않는다
+#   - PHP(api/)·업로드·서버 설정은 건드리지 않는다
+#   - 끄기: 아래 REFRESH_ENABLED 를 "false" 로. 배포 잠금(deploy.yml 의 DEPLOY_UNLOCKED=false) 중에도 apply 는 멈춘다
+
+name: Refresh schedule
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = 비교만, apply = 일정 파일 반영"
+        type: choice
+        options: [check, apply]
+        default: check
+
+permissions: {}
+
+# 일반 배포와 같은 묶음 — 운영 서버에는 한 번에 하나의 작업만
+concurrency:
+  group: thewoollim-production
+  cancel-in-progress: false
+
+env:
+  REFRESH_ENABLED: "true"
+  MODE: ${{ inputs.mode || 'apply' }}
+  WEB_ROOT: ${{ vars.DEPLOY_WEB_ROOT || '/var/www/thewoollim' }}
+  STAGING_ROOT: ${{ vars.DEPLOY_STAGING_DIR || '/home/admin/htdocs' }}
+  BACKUP_DIR: ${{ vars.DEPLOY_BACKUP_DIR || '/home/admin/deploy-backups' }}
+  SITE_URL: ${{ vars.DEPLOY_SITE_URL || 'https://thewoollim.com' }}
+  DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER || 'admin' }}
+  DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT || '22' }}
+  DEPLOY_ACCESS_MODE: ${{ vars.DEPLOY_ACCESS_MODE || 'direct' }}
+  DEPLOY_FILE_OWNER: ${{ vars.DEPLOY_FILE_OWNER || '' }}
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  build:
+    name: 운영 커밋으로 빌드
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.live.outputs.commit }}
+    steps:
+      - name: 소스 가져오기 (main 전체 이력)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 실행 조건과 운영 중인 커밋 확인
+        id: live
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::main 브랜치에서만 실행할 수 있습니다."; exit 1; }
+          if [ "$MODE" = "apply" ]; then
+            [ "$REFRESH_ENABLED" = "true" ] || { echo "::error::일정 갱신이 꺼져 있습니다 (REFRESH_ENABLED=false)."; exit 1; }
+            grep -qE '^  DEPLOY_UNLOCKED: "true"' .github/workflows/deploy.yml || { echo "::error::배포가 잠겨 있어 일정 갱신도 멈춥니다 (DEPLOY_UNLOCKED)."; exit 1; }
+          fi
+          info="$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$SITE_URL/build-info.json")" \
+            || { echo "::error::운영 커밋 기록(build-info.json)이 없습니다. 롤백한 뒤라면 다음 일반 배포 때 다시 켜집니다."; exit 1; }
+          commit="$(printf '%s' "$info" | jq -r '.commit // empty')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::운영 커밋 기록의 형식이 올바르지 않습니다."; exit 1; }
+          git merge-base --is-ancestor "$commit" HEAD || { echo "::error::운영 커밋이 main 에 없습니다: $commit"; exit 1; }
+          echo "REFRESH_COMMIT $commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          git checkout -q --detach "$commit"
+
+      - name: Node.js 준비
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 빌드용 공개 키 확인
+        env:
+          NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ secrets.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
+          NEXT_PUBLIC_PORTONE_STORE_ID: ${{ secrets.NEXT_PUBLIC_PORTONE_STORE_ID }}
+          NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY: ${{ secrets.NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY }}
+        run: |
+          for v in NEXT_PUBLIC_TOSS_CLIENT_KEY NEXT_PUBLIC_PORTONE_STORE_ID NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY; do
+            [ -n "${!v}" ] || { echo "::error::빌드에 필요한 Secret 이 없습니다: $v"; exit 1; }
+          done
+
+      - name: 의존성 설치 (npm ci)
+        run: npm ci --no-audit --no-fund
+
+      # 이 커밋은 배포할 때 타입·린트 검사를 통과했다. 일정을 못 받았거나 0건이면 여기서 멈춘다(REQUIRE_PARTIES)
+      - name: 화면 빌드 (최신 일정)
+        env:
+          REQUIRE_PARTIES: "1"
+          NEXT_PUBLIC_TOSS_CLIENT_KEY: ${{ secrets.NEXT_PUBLIC_TOSS_CLIENT_KEY }}
+          NEXT_PUBLIC_PORTONE_STORE_ID: ${{ secrets.NEXT_PUBLIC_PORTONE_STORE_ID }}
+          NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY: ${{ secrets.NEXT_PUBLIC_PORTONE_IDENTITY_CHANNEL_KEY }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.DEPLOY_SITE_URL || 'https://thewoollim.com' }}
+          # 구글 애널리틱스 측정 ID — 화면에 공개되는 값이라 Secret 이 아니다 (app/lib/analytics.ts)
+          NEXT_PUBLIC_GA_ID: G-93PPHLKG52
+        run: npm run build
+
+      - name: 패키지 만들기 + 안전 검사
+        run: bash scripts/deploy/prepare-payload.sh "$RUNNER_TEMP/payload"
+
+      - name: 패키지 보관
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: refresh-payload
+          path: ${{ runner.temp }}/payload
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: error
+
+  refresh:
+    name: 비교·반영
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_SITE_URL || 'https://thewoollim.com' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: 패키지 받기
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: refresh-payload
+          path: payload
+
+      - name: AWS 자격증명 (보안그룹 임시 허용 모드)
+        if: env.DEPLOY_ACCESS_MODE == 'aws-sg-temporary'
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: 보안그룹 임시 허용
+        if: env.DEPLOY_ACCESS_MODE == 'aws-sg-temporary'
+        env:
+          AWS_SECURITY_GROUP_ID: ${{ vars.AWS_SECURITY_GROUP_ID }}
+        run: bash scripts/deploy/aws-sg.sh open
+
+      - name: SSH 설정
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+        run: bash scripts/deploy/ssh-setup.sh
+
+      - name: 서버와 비교 (일정 파일만 바뀌었는지)
+        id: diff
+        run: |
+          set -euo pipefail
+          ssh thewoollim-prod "test -d '$WEB_ROOT/api'" || { echo "::error::서버에 $WEB_ROOT/api 가 없습니다."; exit 1; }
+          rsync -n -rlt --checksum --itemize-changes --rsync-path="sudo -n rsync" \
+            --filter="merge payload/frontend.rsync-filter" payload/out/ "thewoollim-prod:$WEB_ROOT/" > plan.txt
+          bash scripts/deploy/refresh-check.sh plan.txt files.txt
+          sed 's/^/REFRESH_FILE /' files.txt
+          echo "changed=$(wc -l < files.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: 백업 → 반영
+        if: env.MODE == 'apply' && steps.diff.outputs.changed != '0'
+        env:
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          now="$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$SITE_URL/build-info.json" | jq -r '.commit // empty')"
+          [ "$now" = "$COMMIT" ] || { echo "::error::그사이 운영 커밋이 바뀌어 멈춥니다."; exit 1; }
+          REL="$STAGING_ROOT/thewoollim-gha-refresh"
+          LABEL="$(date -u +%Y%m%d-%H%M%S)-${COMMIT::7}"
+          echo "BACKUP_LABEL=$LABEL" >> "$GITHUB_ENV"
+          # 자동 갱신 전용 임시 폴더만 비우고 다시 쓴다
+          ssh thewoollim-prod "rm -rf -- $(printf %q "$REL") && mkdir -p $(printf %q "$REL/out")"
+          rsync -lt --files-from=files.txt payload/out/ "thewoollim-prod:$REL/out/"
+          rsync -t files.txt scripts/deploy/remote-refresh.sh "thewoollim-prod:$REL/"
+          ssh thewoollim-prod "bash $(printf %q "$REL/remote-refresh.sh") $(printf %q "$REL") $(printf %q "$WEB_ROOT") $(printf %q "$BACKUP_DIR") $LABEL $(printf %q "$DEPLOY_FILE_OWNER")"
+
+      - name: 상태 확인
+        if: env.MODE == 'apply' && steps.diff.outputs.changed != '0'
+        run: |
+          sleep 3
+          bash scripts/deploy/healthcheck.sh "$SITE_URL"
+
+      - name: 결과 요약
+        if: always()
+        run: |
+          {
+            echo "## 일정 갱신 ($MODE): ${{ job.status }}"
+            echo "- 운영 커밋: \`${{ needs.build.outputs.commit }}\`"
+            echo "- 바뀐 파일: ${{ steps.diff.outputs.changed || '확인 못 함' }}개"
+            echo "- 백업 이름: \`${BACKUP_LABEL:-없음}\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 보안그룹 임시 허용 제거
+        if: always() && env.DEPLOY_ACCESS_MODE == 'aws-sg-temporary'
+        env:
+          AWS_SECURITY_GROUP_ID: ${{ vars.AWS_SECURITY_GROUP_ID }}
+        run: bash scripts/deploy/aws-sg.sh close
