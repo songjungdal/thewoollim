@@ -167,7 +167,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const detailItem = baseItem ? withLiveCounts(baseItem, partyCounts[id]) : undefined;
   const hasItem = !!detailItem;
   // 명단·확정 인원 숫자는 테스트 회원을 뺀 값(maleShown), 남은 자리·마감은 실제 확정 인원(maleBooked) 기준
-  const showRoster = !!detailItem && (detailItem.maleShown ?? 0) + (detailItem.femaleShown ?? 0) > 0;
+  //   시작한(지난) 회차는 2명 이상일 때만 보여준다 — 테스트 회원을 빼고 1명만 남은 회차의 명단은 숨긴다
+  const hasStarted = !!detailItem && !!now && now.getTime() >= partyEventDate(detailItem).getTime();
+  const showRoster = !!detailItem && (detailItem.maleShown ?? 0) + (detailItem.femaleShown ?? 0) >= (hasStarted ? 2 : 1);
 
   // 방문자 측정 — 회차 화면을 열 때 한 번
   useEffect(() => { if (hasItem) track("view_party", { party_id: id }); }, [hasItem, id]);
