@@ -166,7 +166,8 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   // 참가 구성 파티는 회차별 인원도 함께 (withLiveCounts)
   const detailItem = baseItem ? withLiveCounts(baseItem, partyCounts[id]) : undefined;
   const hasItem = !!detailItem;
-  const showRoster = !!detailItem && detailItem.maleBooked + detailItem.femaleBooked > 0;
+  // 명단·확정 인원 숫자는 테스트 회원을 뺀 값(maleShown), 남은 자리·마감은 실제 확정 인원(maleBooked) 기준
+  const showRoster = !!detailItem && (detailItem.maleShown ?? 0) + (detailItem.femaleShown ?? 0) > 0;
 
   // 방문자 측정 — 회차 화면을 열 때 한 번
   useEffect(() => { if (hasItem) track("view_party", { party_id: id }); }, [hasItem, id]);
@@ -511,17 +512,17 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
     if (stock.hasOptions) {
       const sum = (f: (s: typeof stock.sessions[number]) => number) => stock.sessions.reduce((n, s) => n + f(s), 0);
       return g === "male"
-        ? { booked: sum(s => s.maleBooked ?? 0), cap: sum(s => s.maleStock), remaining: sum(s => s.maleRemaining), full: stock.maleFull }
-        : { booked: sum(s => s.femaleBooked ?? 0), cap: sum(s => s.femaleStock), remaining: sum(s => s.femaleRemaining), full: stock.femaleFull };
+        ? { booked: sum(s => s.maleShown ?? 0), cap: sum(s => s.maleStock), remaining: sum(s => s.maleRemaining), full: stock.maleFull }
+        : { booked: sum(s => s.femaleShown ?? 0), cap: sum(s => s.femaleStock), remaining: sum(s => s.femaleRemaining), full: stock.femaleFull };
     }
     return g === "male"
-      ? { booked: detailItem.maleBooked, cap: detailItem.maleStock, remaining: stock.maleRemaining, full: stock.maleFull }
-      : { booked: detailItem.femaleBooked, cap: detailItem.femaleStock, remaining: stock.femaleRemaining, full: stock.femaleFull };
+      ? { booked: detailItem.maleShown ?? 0, cap: detailItem.maleStock, remaining: stock.maleRemaining, full: stock.maleFull }
+      : { booked: detailItem.femaleShown ?? 0, cap: detailItem.femaleStock, remaining: stock.femaleRemaining, full: stock.femaleFull };
   };
   const maleSeats = seatsOf("male");
   const femaleSeats = seatsOf("female");
   // 참가확정 인원 합계 — 결제만 끝난(확정 전) 신청자는 명단 카드로만 보이고 이 숫자에는 들어가지 않는다
-  const totalConfirmed = detailItem.maleBooked + detailItem.femaleBooked;
+  const totalConfirmed = (detailItem.maleShown ?? 0) + (detailItem.femaleShown ?? 0);
   const rosterStatus: RosterStatus = stock.allFull || isExpired
     ? { kind: "full" }
     : { kind: "open", total: totalConfirmed, cap: maleSeats.cap + femaleSeats.cap, remaining: maleSeats.remaining + femaleSeats.remaining };

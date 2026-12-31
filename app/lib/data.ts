@@ -60,6 +60,8 @@ export type Party = {
   femaleStock: number;   // 여성 모집 정원 (기본 12)
   maleBooked: number;    // 현재 남성 참가확정 인원 (관리자가 [참가확정]을 누른 예약만 — 정원·마감 판정 기준)
   femaleBooked: number;  // 현재 여성 참가확정 인원
+  maleShown?: number;    // 화면에 보여주는 확정 인원 — 테스트 회원을 뺀 값(withLiveCounts). 정원·마감 판정에는 쓰지 않는다
+  femaleShown?: number;
   // 참가 자격 제한 (선택) — 누락 시 모든 회원 신청 가능
   minAge?: number;                            // 최소 나이 (만 나이)
   maxAge?: number;                            // 최대 나이 (만 나이)
@@ -148,22 +150,30 @@ export function linePriceFor(party: Party, gender: string | null | undefined, op
 }
 
 /** 실시간 참가확정 인원 (api/party-counts.php 한 파티 값) — 결제만 끝난(확정 전) 예약은 세지 않는다 */
-export type LivePartyCount = { male: number; female: number; sessions?: Record<string, { male: number; female: number }> };
+type GenderCount = { male: number; female: number };
+type CountRow = GenderCount & { sessions?: Record<string, GenderCount> };
+/** shown — 테스트 회원을 뺀 보여주는 인원. 뺄 사람이 있을 때만 온다 */
+export type LivePartyCount = CountRow & { shown?: CountRow };
 
 /**
  * 실시간 참가확정 인원을 파티에 입힌다 — 카운트가 없으면 0 (시드/테스트 데이터 무시, 기존 규칙과 같음).
  * 참가 구성 파티는 회차별 인원도 함께 입힌다. 메인 카드·일정 섹션·상세가 같은 방식으로 쓴다.
  */
 export function withLiveCounts(party: Party, live?: LivePartyCount | null): Party {
+  const shown = live?.shown ?? live;
   return {
     ...party,
     maleBooked:   live?.male   ?? 0,
     femaleBooked: live?.female ?? 0,
+    maleShown:    shown?.male   ?? 0,
+    femaleShown:  shown?.female ?? 0,
     ...(party.sessions ? {
       sessions: party.sessions.map(s => ({
         ...s,
         maleBooked:   live?.sessions?.[s.id]?.male   ?? 0,
         femaleBooked: live?.sessions?.[s.id]?.female ?? 0,
+        maleShown:    shown?.sessions?.[s.id]?.male   ?? 0,
+        femaleShown:  shown?.sessions?.[s.id]?.female ?? 0,
       })),
     } : {}),
   };

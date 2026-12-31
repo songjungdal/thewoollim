@@ -15,6 +15,8 @@ export type PartySession = {
   femaleStock: number;
   maleBooked?: number;    // 공개 목록(api/parties.php)의 회차별 참가확정 인원
   femaleBooked?: number;
+  maleShown?: number;     // 화면에 보여주는 확정 인원 (테스트 회원 제외, data.ts withLiveCounts)
+  femaleShown?: number;
 };
 
 export type PartyOption = {

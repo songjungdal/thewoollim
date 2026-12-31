@@ -13,6 +13,7 @@
  *    (cancelled = 취소 → 제외. paid_pending_profile 은 mbti/job 이 비어있는 채로 노출되며,
  *     프로필 작성 완료로 pending_approval 전환 시 프론트 30초 폴링으로 자동 반영됨)
  *  - paymentId 가 'test-' 로 시작하면 제외 (테스트 데이터 필터)
+ *  - 테스트 회원(isTestUser) 제외. 관리자나 테스트 회원으로 로그인한 브라우저에는 모두 보여준다 (_test_view.php)
  *  - 이름은 성(첫 글자)만 남기고 나머지 글자 수만큼 "*" (김민준 → 김**, 한 글자 이름도 "김*") — participantMaskedName().
  *    원본 이름은 응답에 넣지 않는다 (docs/specs/party-detail-relayout.md D-4). 생년월일은 ageBand() 으로 변환
  *  - 직업·MBTI 는 그대로 노출 (관리자 폼에서 입력한 공개 의도). 단 솔로파티는 프로필 카드를 받지 않으므로
@@ -36,6 +37,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/verification/_lib.php';
+require_once __DIR__ . '/_test_view.php';
 jsonHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -90,8 +92,10 @@ if (!$partyIsSolo) {
     try { $verifyStore = verifyReadStore(); } catch (Throwable $e) { error_log('[party-participants] verification: ' . $e->getMessage()); }
 }
 
+$hideTest = !viewerSeesTestMembers();
 foreach ($users as $u) {
     $email = (string)$u['email'];
+    if ($hideTest && isTestUser($email)) continue;
     $hash  = md5(normalizeEmail($email));
     $bf    = $dir . '/bookings_' . $hash . '.json';
     if (!file_exists($bf)) continue;
