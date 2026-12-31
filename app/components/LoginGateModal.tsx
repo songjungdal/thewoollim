@@ -12,10 +12,11 @@ import { REVIEW_TIME_NOTICE, withRedirect } from "../lib/verification";
  * 로그인 전 안내창 (docs/specs/homepage-improvement-2026-12.md PR 7) — 비로그인 상태에서 [참가하기]를 누르면
  * 로그인 화면으로 보내기 전에 고른 회차·참가비·환불·가입 절차를 먼저 보여준다. from: 로그인·가입 뒤 돌아올 주소
  */
-export default function LoginGateModal({ open, from, title, when, place, fees, calendarDate, now, onClose }: {
+export default function LoginGateModal({ open, from, title, condition, when, place, fees, calendarDate, now, onClose }: {
   open: boolean;
   from: string;
   title: string;
+  condition: string;      // 참가 조건 한 문장 (app/lib/eligibility.ts eligibilitySentence), 없으면 ""
   when: string;
   place: string;
   fees: { label: string; amount: number; suffix?: string }[];   // 할인이 적용된 실제 참가비
@@ -65,6 +66,7 @@ export default function LoginGateModal({ open, from, title, when, place, fees, c
             <div className="mt-4 rounded-xl border border-gray-200 px-4 py-3" data-testid="login-gate-party">
               <p className="text-[17px] font-black leading-snug text-brand-black break-keep">{[when, place].filter(Boolean).join(" · ")}</p>
               <p className="mt-0.5 text-[13px] text-gray-600 break-keep">{title}</p>
+              {condition && <p className="mt-1 text-[14px] font-bold text-brand-point-ink break-keep" data-testid="login-gate-condition">{condition}</p>}
               <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-gray-100 pt-2 text-[13px] text-gray-600">
                 <span className="sr-only">참가비</span>
                 {fees.map(f => (

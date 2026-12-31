@@ -10,6 +10,8 @@ import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
 import { track, partyParamFrom } from "../lib/analytics";
 import { registerTabPath, rememberIdentityRequest, forgetIdentityRequest, takeIdentityReturn } from "../lib/identityRedirect";
+import { rememberWelcome, isPartyPath } from "../lib/welcome";
+import RegisterPartyStep from "./RegisterPartyStep";
 import { goToReturnPath, safeReturnPath, withRedirect } from "../lib/verification";
 
 import { Suspense } from "react";
@@ -80,6 +82,7 @@ function LoginContent() {
   // 허용하는 주소는 app/lib/verification.ts isSafeReturnPath 한 곳에서 정하고, 없거나 허용되지 않은 값이면 메인으로 간다.
   const redirectParam = searchParams.get("redirect") ?? "";
   const redirectTo = safeReturnPath(redirectParam);
+  const fromParty = isPartyPath(redirectTo);   // 회차 화면에서 왔음
   const { login } = useAuth();
 
   const handleFindId = async (e: React.FormEvent) => {
@@ -257,6 +260,7 @@ function LoginContent() {
     e.preventDefault();
     const success = await login(loginEmail, loginPassword);
     if (success) {
+      rememberWelcome("login", redirectTo);   // 돌아온 회차 화면에 다음 할 일 안내
       goToReturnPath(redirectTo, p => router.push(p));
     } else {
       alert("이메일 또는 비밀번호가 올바르지 않습니다.");
@@ -336,7 +340,7 @@ function LoginContent() {
         track("signup_complete", partyParamFrom(redirectParam));
         // 가입으로 로그인 세션이 생겼으므로 이어서 혼인여부를 저장한다. 실패해도 가입은 유지하고 필수정보 화면에서 다시 받는다.
         const saved = await saveMaritalStatus(phoneDigits);
-        alert("어울림 가입을 환영합니다!");
+        rememberWelcome("signup", redirectTo);   // 돌아온 화면(회차 또는 메인)에 다음 할 일 안내
         // 고른 회차 등 보던 화면으로(없으면 메인). 새 화면에서 AuthContext가 /api/auth/me.php로 세션을 검증하고 자동 로그인한다.
         // 풀 페이지 이동으로 쿠키 즉시 전송 보장.
         window.location.href = saved ? redirectTo : withRedirect("/onboarding/", redirectParam);
@@ -395,6 +399,7 @@ function LoginContent() {
         >
           {/* Main Card */}
           <div className="bg-white rounded-[2.5rem] shadow-2xl overflow-hidden">
+            {activeTab === "register" && fromParty && <RegisterPartyStep partyId={redirectTo.split("/")[2]} />}
             {/* Tab Switcher */}
             <div className="flex bg-gray-100 p-2 m-6 rounded-2xl">
               <button 
@@ -525,23 +530,11 @@ function LoginContent() {
                       <div>
                         <label className={labelClass}>연락처</label>
                         {!isIdentityVerified ? (
-                          // 인증 전: 직접 입력 칸 대신 누르면 본인인증 창이 열리는 버튼
-                          <button
-                            type="button"
-                            onClick={handleDanalVerification}
-                            disabled={isIdentityVerifying}
-                            aria-label="본인인증하고 연락처 입력"
-                            className="group w-full min-h-[58px] flex items-center gap-2 md:gap-3 pl-4 pr-2 py-2 rounded-xl border border-dashed border-gray-300 bg-gray-50 text-left hover:border-brand-point hover:bg-white transition-colors disabled:cursor-wait"
-                          >
-                            <Phone size={20} className="flex-shrink-0 text-gray-400" />
-                            <span className="flex-1 min-w-0 truncate text-sm md:text-base text-gray-400 font-medium">
-                              {isIdentityVerifying ? "인증 진행 중..." : "본인인증 후 입력"}
-                            </span>
-                            <span className="flex-shrink-0 inline-flex items-center gap-1 rounded-lg bg-brand-black text-white text-xs md:text-sm font-bold px-2.5 md:px-3 py-2 group-hover:bg-brand-point group-hover:text-black transition-colors">
-                              <ShieldCheck size={14} className="hidden md:block flex-shrink-0" />
-                              인증하기
-                            </span>
-                          </button>
+                          // 인증 전: 안내 글만 — 인증 버튼은 위의 [만 19세 이상 본인인증] 하나
+                          <div className="flex min-h-[58px] w-full items-center gap-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-2" data-testid="phone-placeholder">
+                            <Phone size={20} className="flex-shrink-0 text-gray-400" aria-hidden />
+                            <span className="text-sm font-medium text-gray-500 break-keep md:text-base">본인인증을 하면 자동으로 입력돼요</span>
+                          </div>
                         ) : isPhoneVerified ? (
                           // 인증 완료 + 인증 번호 있음: 그 번호로 잠금
                           <div className="relative">
@@ -753,8 +746,8 @@ function LoginContent() {
             </div>
           </div>
 
-          <Link href="/" className="flex items-center justify-center gap-2 py-3 mt-7 -mb-3 md:py-0 md:mt-10 md:mb-0 text-gray-400 hover:text-white font-bold transition-colors">
-            <ArrowLeft size={18} /> 메인으로 돌아가기
+          <Link href={fromParty ? redirectTo : "/"} className="flex items-center justify-center gap-2 py-3 mt-7 -mb-3 md:py-0 md:mt-10 md:mb-0 text-gray-400 hover:text-white font-bold transition-colors">
+            <ArrowLeft size={18} /> {fromParty ? "보던 회차로 돌아가기" : "메인으로 돌아가기"}
           </Link>
         </motion.div>
       </main>

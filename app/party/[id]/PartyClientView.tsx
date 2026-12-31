@@ -16,7 +16,7 @@ import { PARTY_GUIDES, visibleNotices, markupToGuideText } from "../../lib/party
 import { templateFor, normalizeDetail, timelineTitleOf, DEFAULT_ABOUT_TITLE, DEFAULT_APPLY_TITLE, DEFAULT_NOTICE_TITLE, DEFAULT_BEFORE_APPLY_TITLE, type PartyDetail, type DetailImageSlot } from "../../lib/partyDetailTemplates";
 import { useAuth } from "../../context/AuthContext";
 import { useParties, PARTIES_NOT_LOADED } from "../../lib/useParties";
-import { checkEligibility, calculateAge } from "../../lib/eligibility";
+import { checkEligibility, calculateAge, eligibilitySentence } from "../../lib/eligibility";
 import { partyFees, partyKindText, partyPlaceText, partyTargetText, partyWhenText } from "../../lib/partySummary";
 import ParticipantsRoster, { type Participant, type GenderSeats, type RosterStatus } from "./ParticipantsRoster";
 import PartyCtaButtons, { type PartyCtaState } from "./PartyCtaButtons";
@@ -25,6 +25,8 @@ import DetailPhotos from "./DetailPhotos";
 import PhotoGateModal from "../../components/PhotoGateModal";
 import LoginGateModal from "../../components/LoginGateModal";
 import RefundNotice from "../../components/RefundNotice";
+import WelcomeNotice from "../../components/WelcomeNotice";
+import { useWelcome } from "../../lib/welcome";
 import { fetchVerificationState, photoGateCode, type PhotoGateCode } from "../../lib/verification";
 import { canGoBackInSite } from "../../lib/navHistory";
 import { useMinuteNow } from "../../lib/useMinuteNow";
@@ -90,6 +92,8 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const [photoGate, setPhotoGate] = useState<{ code: PhotoGateCode; reason: string | null } | null>(null);
   // 로그인 전 안내창 — 비로그인 상태에서 [참가하기] (docs/specs/homepage-improvement-2026-12.md PR 7)
   const [loginGateOpen, setLoginGateOpen] = useState(false);
+  // 로그인·가입하고 이 회차로 막 돌아왔으면 다음 할 일 안내 (docs/specs/apply-flow-copy-cleanup.md A-2)
+  const welcome = useWelcome(`/party/${id}/`);
   const closeLoginGate = useCallback(() => setLoginGateOpen(false), []);
   // 솔로파티 참가 구성 — 고른 참가 항목 id (명세 8-1)
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -804,6 +808,19 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
 
             {/* ── 신청 상자 — 모바일은 사진 바로 아래, PC 는 오른쪽 단에서 스크롤을 따라온다 ── */}
             <div className="mt-4 md:mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
+              {/* 로그인·가입 직후 한 번 — 버튼은 [참가하기]와 같은 함수. 마감·대상 아님·이미 신청이면 글만 */}
+              {welcome && (() => {
+                const canJoin = !ctaState.ended && !ctaState.hardDisabled && !alreadyBooked;
+                return (
+                  <WelcomeNotice
+                    className="mb-4"
+                    title={welcome === "signup" ? "가입이 끝났어요!" : "로그인됐어요."}
+                    body={canJoin ? (welcome === "signup" ? "아직 신청 전이에요. 이어서 신청해 주세요." : "이어서 신청해 주세요.") : undefined}
+                    action={canJoin ? "이 회차 이어서 신청하기" : undefined}
+                    onAction={handleCheckout}
+                  />
+                );
+              })()}
               <section aria-label="신청 정보" className="rounded-2xl border border-gray-200 bg-white lg:sticky lg:top-[113px] lg:flex lg:max-h-[calc(100dvh-129px)] lg:flex-col lg:shadow-[0_6px_24px_rgba(0,0,0,0.06)]" data-testid="apply-box">
                 <div className="px-4 py-5 md:px-6 md:py-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-5 lg:py-5">
                   <div className="flex flex-wrap items-center gap-1.5" data-testid="recruit-status">
@@ -1055,7 +1072,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
         inCart={!!cartLine} closingSoon={!!now && !!cartLine && recruitClosingSoon(detailItem, cartLine.optionId, now)} onClose={() => setPhotoGate(null)} />
 
       <LoginGateModal open={loginGateOpen && !isLoggedIn} from={`/party/${id}/`}
-        title={[detailItem.title, selectedOption?.name].filter(Boolean).join(" · ")} when={whenText} place={placeText} fees={gateFees}
+        title={[detailItem.title, selectedOption?.name].filter(Boolean).join(" · ")} condition={eligibilitySentence(detailItem)} when={whenText} place={placeText} fees={gateFees}
         calendarDate={detailItem.calendarDate} now={now} onClose={closeLoginGate} />
 
       {/* Cart confirmation modal */}

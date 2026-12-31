@@ -73,6 +73,18 @@ export function checkEligibility(
   return { ok: true };
 }
 
+/**
+ * 참가 조건 한 문장 — 로그인 전 안내창 (docs/specs/apply-flow-copy-cleanup.md A-3). 위 checkEligibility 가 실제로 막는 조건만 적는다.
+ * "돌싱" 파티는 싱글도 신청할 수 있으므로 "돌싱만"이라고 쓰지 않는다. 막는 조건이 없으면 ""
+ */
+export function eligibilitySentence(p: Pick<Party, "minAge" | "maxAge" | "allowedMaritalStatus">): string {
+  const { minAge: min, maxAge: max } = p;
+  const age = min != null && max != null ? `만 ${min}~${max}세` : min != null ? `만 ${min}세 이상` : max != null ? `만 ${max}세 이하` : "";
+  if (p.allowedMaritalStatus === "싱글") return `${[age, "싱글"].filter(Boolean).join(" ")}만 참가할 수 있어요.`;
+  if (!age) return "";
+  return p.allowedMaritalStatus === "돌싱" ? `${age} 싱글·돌싱 모두 참가할 수 있어요.` : `${age}만 참가할 수 있어요.`;
+}
+
 /** 자격 라벨 (UI 노출용 짧은 요약) */
 export function eligibilitySummary(p: Pick<Party, "minAge" | "maxAge" | "allowedMaritalStatus">): string {
   const parts: string[] = [];
