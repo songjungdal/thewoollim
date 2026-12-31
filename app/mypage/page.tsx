@@ -1,5 +1,6 @@
 "use client";
 
+import { partyDisplayTitle } from "../lib/partyTitle";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -31,8 +32,8 @@ const STATUS_DISPLAY: Record<BookingStatus, { label: string; tone: string; strip
   },
   // 결제완료: 결제됨 + 프로필 미완성
   paid_pending_profile: {
-    label:  "결제완료",
-    sub:    "참가확정을 위해 프로필 카드 작성을 완료해주세요",
+    label:  "결제 완료",
+    sub:    "참가 확정을 위해 프로필 카드 작성을 완료해 주세요.",
     tone:   "bg-amber-100 text-amber-800",
     stripe: "bg-amber-400",
     icon:   AlertTriangle,
@@ -47,8 +48,8 @@ const STATUS_DISPLAY: Record<BookingStatus, { label: string; tone: string; strip
   },
   // 참가확정: 관리자 최종 승인
   confirmed: {
-    label:  "참가확정",
-    sub:    "일시와 장소를 확인하여 늦지 않게 현장으로 도착해주세요.",
+    label:  "참가 확정",
+    sub:    "일시와 장소를 확인하여 늦지 않게 도착해 주세요.",
     tone:   "bg-emerald-100 text-emerald-800",
     stripe: "bg-emerald-500",
     icon:   CheckCircle2,
@@ -56,7 +57,7 @@ const STATUS_DISPLAY: Record<BookingStatus, { label: string; tone: string; strip
   // 모임종료 — 투표 종료 시 confirmed 에서 자동 전환
   completed: {
     label:  "모임종료",
-    sub:    "이 모임은 종료되었습니다",
+    sub:    "종료된 모임이에요.",
     tone:   "bg-gray-200 text-black font-bold",
     stripe: "bg-gray-400",
     icon:   CheckCircle2,
@@ -72,7 +73,7 @@ const STATUS_DISPLAY: Record<BookingStatus, { label: string; tone: string; strip
   // 환불 완료: 운영팀 환불 처리 완료 (v7.0)
   refund_completed: {
     label:  "환불 완료",
-    sub:    "환불이 완료되었습니다",
+    sub:    "환불이 끝났어요.",
     tone:   "bg-gray-200 text-gray-600",
     stripe: "bg-gray-300",
     icon:   CheckCircle2,
@@ -98,7 +99,7 @@ function partyCancelLabel(b: Booking): string | null {
 }
 
 // 참가확정 예약의 행사 일시가 지났을 때 카드 안내 문구 (표시만 — 상태값은 그대로 confirmed)
-const PARTY_ENDED_SUB = "어울림과 함께한 시간은 즐거우셨나요? 소중한 후기를 남겨주시면 다음 참여 시 혜택을 드립니다.";
+const PARTY_ENDED_SUB = "어울림과 함께한 시간은 즐거우셨나요? 소중한 후기를 남겨주시면 다음 참가 때 혜택을 드려요.";
 
 export default function MyPage() {
   const { mounted, isLoggedIn, userEmail, userRole, logout, verifySession, cart, removeFromCart, profile, deleteAccount, bookings, appliedCoupon, applyCoupon, clearCoupon, partyCounts, refreshCart, refreshBookings } = useAuth();
@@ -176,7 +177,7 @@ export default function MyPage() {
     const result = await applyCoupon(partyId, code);
     setCouponLoadingId(null);
     if (result.ok) {
-      setCouponMsg(m => ({ ...m, [partyId]: "✓ 쿠폰이 적용되었습니다." }));
+      setCouponMsg(m => ({ ...m, [partyId]: "✓ 쿠폰이 적용되었어요." }));
       setCouponInputs(p => ({ ...p, [partyId]: "" }));
     } else {
       setCouponMsg(m => ({ ...m, [partyId]: result.error || "쿠폰 적용 실패" }));
@@ -199,12 +200,12 @@ export default function MyPage() {
       ? Math.max(0, originalPrice - calcCouponDiscount(appliedCoupon, originalPrice))
       : originalPrice;
 
-  // 쿠폰 표시 문구 — 정액: "5,000원 할인 적용됨" / 정률: "10% 할인 적용됨"
+  // 쿠폰 표시 문구 — 정액: "₩5,000 할인 적용됨" / 정률: "10% 할인 적용됨"
   const couponLabel = (): string => {
     if (!appliedCoupon) return "";
     return appliedCoupon.discount_type === "percent"
       ? `${appliedCoupon.amount}% 할인 적용됨`
-      : `${appliedCoupon.amount.toLocaleString()}원 할인 적용됨`;
+      : `₩${appliedCoupon.amount.toLocaleString()} 할인 적용됨`;
   };
 
   const cartParties = cart
@@ -536,7 +537,7 @@ export default function MyPage() {
                                     <h3 className="mt-3 text-[17px] lg:text-xl font-black leading-snug text-brand-black break-keep">
                                       {party ? (
                                         <Link href={`/party/${b.partyId}`} className="hover:text-brand-point-ink hover:underline underline-offset-4 transition-colors">
-                                          {party.title}
+                                          {partyDisplayTitle(party)}
                                         </Link>
                                       ) : `파티 #${b.partyId}`}
                                     </h3>
@@ -598,7 +599,7 @@ export default function MyPage() {
                                           </div>
                                           <div className="flex items-center justify-between gap-3">
                                             <dt className="text-xs font-bold text-gray-500 flex-shrink-0">참가 비용</dt>
-                                            <dd className="text-base lg:text-lg font-black tabular-nums text-brand-black">{(b.total ?? party?.price ?? 0).toLocaleString()}원</dd>
+                                            <dd className="text-base lg:text-lg font-black tabular-nums text-brand-black">₩{(b.total ?? party?.price ?? 0).toLocaleString()}</dd>
                                           </div>
                                         </dl>
                                         <div className="mt-3 pt-3 border-t border-[#F6B26B]/40 space-y-1.5">
@@ -657,7 +658,7 @@ export default function MyPage() {
                                   <span className={`flex-shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full whitespace-nowrap ${meta.tone}`} data-testid="past-booking-status">{partyCancelLabel(b) ?? meta.label}</span>
                                   {party ? (
                                     <Link href={`/party/${b.partyId}`} className="flex-1 min-w-0 truncate text-sm font-bold text-gray-800 hover:text-brand-point-ink transition-colors">
-                                      {party.title}
+                                      {partyDisplayTitle(party)}
                                     </Link>
                                   ) : (
                                     <span className="flex-1 min-w-0 truncate text-sm font-bold text-gray-500">{`파티 #${b.partyId}`}</span>
@@ -702,7 +703,7 @@ export default function MyPage() {
               {cartParties.length === 0 ? (
                 <div className="bg-white rounded-2xl md:rounded-3xl p-10 text-center border border-gray-100">
                   <ShoppingBag size={44} className="text-gray-200 mx-auto mb-5" />
-                  <p className="text-gray-500 font-bold mb-6 text-sm md:text-base">장바구니가 비어있습니다.</p>
+                  <p className="text-gray-500 font-bold mb-6 text-sm md:text-base">장바구니가 비어 있어요.</p>
                   <Link
                     href="/#apply"
                     className="inline-block bg-brand-black text-white px-8 py-3.5 rounded-xl font-bold hover:bg-brand-point hover:text-black transition-colors text-sm md:text-base"
@@ -758,7 +759,7 @@ export default function MyPage() {
                                   {lineClosed(party).cancelled ? "취소된 파티" : "모집 마감"}
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center text-[11px] font-black text-brand-point-ink bg-brand-point/10 px-2 py-0.5 rounded-full">모집중</span>
+                                <span className="inline-flex items-center text-[11px] font-black text-brand-point-ink bg-brand-point/10 px-2 py-0.5 rounded-full">모집 중</span>
                               )}
                               {/* 솔로파티 참가 구성 — 담은 항목 이름 */}
                               {partyHasOptions(party) && partyOptionById(party, cartOptionOf(party.id)) && (
@@ -772,7 +773,7 @@ export default function MyPage() {
                               )}
                             </div>
                             <h3 className="mt-1.5 text-[17px] lg:text-xl font-black leading-snug group-hover:text-brand-point-ink transition-colors break-keep">
-                              {party.title}
+                              {partyDisplayTitle(party)}
                             </h3>
                             {/* 항목이 없거나 바뀌었으면 다시 고르도록 안내 */}
                             {partyHasOptions(party) && !partyOptionById(party, cartOptionOf(party.id)) && (
@@ -1097,7 +1098,7 @@ export default function MyPage() {
                 </h3>
                 <p className="text-sm md:text-base text-gray-500 font-medium leading-relaxed mb-7 md:mb-8">
                   모든 활동 기록 및 SNS 연동 정보가<br />
-                  즉시 삭제되며 복구할 수 없습니다.
+                  즉시 삭제되며 복구할 수 없어요.
                 </p>
 
                 <div className="flex flex-col sm:flex-row w-full gap-2.5">
@@ -1156,7 +1157,7 @@ export default function MyPage() {
                   <KeyRound size={30} className="text-gray-700 hidden md:block" />
                 </div>
                 <h3 className="text-lg md:text-xl font-black mb-1.5">비밀번호 변경</h3>
-                <p className="text-[13px] md:text-sm text-gray-500 font-medium">현재 비밀번호를 확인한 뒤 새 비밀번호로 변경합니다.</p>
+                <p className="text-[13px] md:text-sm text-gray-500 font-medium">현재 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.</p>
               </div>
 
               <div className="space-y-3.5 text-left">

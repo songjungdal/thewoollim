@@ -46,7 +46,7 @@ export default function Header() {
               - origin-center: 좌우 균등 확대
           */}
           {[
-            { href: "/#apply",        id: "apply",        label: "참여하기" },
+            { href: "/#apply",        id: "apply",        label: "참가하기" },
             { href: "/#gallery",      id: "gallery",      label: "현장스케치" },
             { href: "/#reviews",      id: "reviews",      label: "후기게시판" },
             { href: "/#participants", id: "participants", label: "회원 소개" },
@@ -97,7 +97,7 @@ export default function Header() {
 
       {isMenuOpen && (
         <div className="lg:hidden absolute top-[72px] left-0 w-full bg-black border-b border-gray-800 px-6 py-4 flex flex-col gap-1 font-semibold text-white shadow-2xl">
-          <Link href="/#apply" className="py-2.5" onClick={(e) => handleScroll(e, 'apply')}>참여하기</Link>
+          <Link href="/#apply" className="py-2.5" onClick={(e) => handleScroll(e, 'apply')}>참가하기</Link>
           <Link href="/#gallery" className="py-2.5" onClick={(e) => handleScroll(e, 'gallery')}>현장스케치</Link>
           <Link href="/#reviews" className="py-2.5" onClick={(e) => handleScroll(e, 'reviews')}>후기게시판</Link>
           <Link href="/#participants" className="py-2.5" onClick={(e) => handleScroll(e, 'participants')}>회원 소개</Link>

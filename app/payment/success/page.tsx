@@ -1,5 +1,6 @@
 "use client";
 
+import { partyDisplayTitle } from "../../lib/partyTitle";
 import { Suspense, useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -151,7 +152,7 @@ function PaymentSuccessContent() {
               <CheckCircle2 size={42} className="text-brand-point-ink hidden md:block" />
             </div>
             <h1 className="text-2xl md:text-4xl font-black tracking-tight mb-2 md:mb-3">
-              결제가 완료되었습니다!
+              결제가 완료되었어요!
             </h1>
             {total > 0 && (
               <p className="text-gray-500 font-medium text-sm md:text-base">
@@ -192,7 +193,7 @@ function PaymentSuccessContent() {
                   return (
                     <div key={p.id} className="flex justify-between items-center gap-4">
                       <span className="font-bold text-sm md:text-base truncate">
-                        {p.title}
+                        {partyDisplayTitle(p)}
                         {ob?.optionName && <span className="ml-1.5 text-xs md:text-sm font-black text-brand-point-ink" data-testid="option-name">{ob.optionName}</span>}
                       </span>
                       {amount !== null ? (
@@ -221,7 +222,7 @@ function PaymentSuccessContent() {
                 </div>
                 <div className="flex-1">
                   <p className="text-sm md:text-base text-gray-600 font-medium leading-relaxed">
-                    결제가 완료되었습니다. 관리자 확인 후 <span className="font-black text-brand-point-ink">참가 확정 문자</span>를 보내드립니다. 별도의 프로필 작성은 필요 없습니다.
+                    운영진이 확인한 뒤 <span className="font-black text-brand-point-ink">참가 확정 문자</span>를 보내 드려요. 프로필 카드는 작성하지 않아도 돼요.
                   </p>
                 </div>
               </div>
@@ -242,7 +243,7 @@ function PaymentSuccessContent() {
                   </h3>
                   <p className="text-sm md:text-base text-gray-700 font-medium leading-relaxed mb-1">
                     <span className="text-brand-point-ink font-black">프로필 카드 작성</span>을 완료해야
-                    파티 <span className="font-black">참가 확정</span>을 받을 수 있습니다.
+                    파티 <span className="font-black">참가 확정</span>을 받을 수 있어요.
                   </p>
                   <p className="text-xs md:text-sm text-gray-500 leading-relaxed">
                     프로필이 미완성이면 매칭이 어려워 참가가 자동 취소될 수 있어요.
@@ -261,10 +262,10 @@ function PaymentSuccessContent() {
                   <Sparkles size={24} className="text-brand-point-ink hidden md:block" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-black text-base md:text-lg mb-1.5">이미 프로필 카드 정보가 저장되어 있습니다</h3>
+                  <h3 className="font-black text-base md:text-lg mb-1.5">이미 프로필 카드 정보가 저장되어 있어요</h3>
                   <p className="text-sm md:text-base text-gray-600 font-medium leading-relaxed">
                     별도 추가작성 없이 기존 프로필 정보의 수정사항이 없는지 확인 후 전송해주시면
-                    어울림 운영팀이 확인하여 <span className="font-black text-brand-point-ink">참가확정</span> 안내 문자를 보내드립니다.
+                    어울림 운영팀이 확인하여 <span className="font-black text-brand-point-ink">참가 확정</span> 안내 문자를 보내 드려요.
                   </p>
                 </div>
               </div>
@@ -338,13 +339,13 @@ function PaymentSuccessContent() {
                   <AlertTriangle size={30} className="text-amber-500 hidden md:block" />
                 </div>
                 <h3 className="text-lg md:text-xl font-black mb-3 leading-snug">
-                  프로필 작성을 완료하지 않으면<br />파티 참여가 취소되거나<br />제한될 수 있습니다.
+                  프로필 작성을 완료하지 않으면<br />파티 참가가 취소되거나<br />제한될 수 있어요.
                 </h3>
                 <p className="text-sm md:text-base text-gray-500 font-medium leading-relaxed mb-2">
-                  계속하시겠습니까?
+                  계속할까요?
                 </p>
                 <p className="text-xs md:text-sm text-gray-500 font-medium leading-relaxed mb-7 md:mb-8">
-                  프로필 카드는 마이페이지에서 등록 및 수정할 수 있습니다.
+                  프로필 카드는 마이페이지에서 등록하고 수정할 수 있어요.
                 </p>
 
                 <div className="flex flex-col sm:flex-row w-full gap-2.5">

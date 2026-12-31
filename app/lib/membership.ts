@@ -63,7 +63,7 @@ export function formatYmd(ymd: string | null | undefined): string {
   return m ? `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일` : "-";
 }
 
-export const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+export const won = (n: number) => `₩${n.toLocaleString("ko-KR")}`;
 
 /** 토스 결제창·결제 API 오류 코드 → 사용자 안내 (없는 코드는 토스 메시지를 그대로 보여준다) */
 const FAIL_MESSAGES: Record<string, string> = {

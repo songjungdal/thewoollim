@@ -157,7 +157,7 @@ export default function HomeClient({ initialParties = [] }: { initialParties?: P
       
       <main className="flex-1">
         {/* 낮은 띠 모양 롤링 히어로 (1번 브랜드 + 모집중 파티 최대 3장, app/components/HeroSlider.tsx) */}
-        <HeroSlider />
+        <HeroSlider parties={PARTIES} />
 
         {welcome && (
           <div className="bg-white px-4 pt-6 md:px-6 md:pt-10">
@@ -213,10 +213,6 @@ export default function HomeClient({ initialParties = [] }: { initialParties?: P
         <section id="participants" className="py-16 md:py-24 bg-brand-lightgray overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 md:px-6 mb-8 md:mb-12">
             <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp} className="text-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-xs text-brand-point-ink mb-3 md:mb-4">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand-point" aria-hidden="true" />
-                실시간 업데이트
-              </span>
               <h2 className="text-3xl md:text-5xl font-bold mb-4 md:mb-6 tracking-tight">어울림 회원을 소개해요</h2>
               <p className="text-sm md:text-lg text-gray-500">본인인증을 마친 회원들의 직업과 관심사예요.</p>
             </motion.div>

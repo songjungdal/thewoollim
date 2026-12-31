@@ -228,7 +228,7 @@ $DEFAULT_COUNTS = [];
 //   모집 마감(30분 전·관리자 마감)은 검사하지 않는다 — 마감 전에 발급된 주문은 그대로 접수 (docs/specs/party-recruit-close-cancel.md 4장)
 foreach (array_unique($partyIds) as $pid) {
     if (isset($partyMap[$pid]) && partyIsCancelled($partyMap[$pid])) {
-        autoCancelAndFail('주최측 사정으로 취소된 파티입니다', '파티 취소로 자동 취소', 'PARTY_CANCELLED', "partyId=$pid");
+        autoCancelAndFail('주최 측 사정으로 취소된 파티입니다', '파티 취소로 자동 취소', 'PARTY_CANCELLED', "partyId=$pid");
     }
 }
 

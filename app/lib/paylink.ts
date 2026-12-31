@@ -45,6 +45,8 @@ export const PAYLINK_PRIVACY_TEXT: { label: string; body: string }[] = [
 ];
 export const PAYLINK_PRIVACY_NOTE = "동의를 거부할 수 있으나 거부 시 결제할 수 없습니다.";
 
+/** 손님 결제 화면(/pay/)용 금액 — 다른 손님 화면과 같은 ₩ 표기. 관리자 화면은 won */
+export const wonSign = (n: number) => `₩${Math.max(0, Math.round(n)).toLocaleString("ko-KR")}`;
 export const won = (n: number) => `${Math.max(0, Math.round(n)).toLocaleString("ko-KR")}원`;
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];

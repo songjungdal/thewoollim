@@ -37,14 +37,14 @@ function StatusMiniBadge({ status }: { status?: string }) {
   if (status === "paid_pending_profile") {
     return (
       <span className="inline-flex items-center text-xs font-black px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 whitespace-nowrap">
-        결제완료(프로필 대기)
+        결제 완료(프로필 대기)
       </span>
     );
   }
   if (status === "confirmed") {
     return (
       <span className="inline-flex items-center text-xs font-black px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
-        참가확정
+        참가 확정
       </span>
     );
   }
@@ -94,7 +94,7 @@ function GenderColumn({ gender, list, seats, hideProfile }: {
         <div
           className="mt-2 h-1.5 overflow-hidden rounded-full bg-white md:mt-0 md:min-w-0 md:flex-1"
           role="progressbar"
-          aria-label={`${t.label} 참가확정 현황`}
+          aria-label={`${t.label} 참가 확정 현황`}
           aria-valuemin={0}
           aria-valuemax={seats.cap}
           aria-valuenow={Math.min(seats.booked, seats.cap)}
@@ -170,7 +170,7 @@ export default function ParticipantsRoster({ male, female, maleSeats, femaleSeat
           <span className="font-bold text-danger">모집이 마감됐어요</span>
         ) : (
           <>
-            총 <strong className="font-black text-brand-black">{status.total}</strong>명 참가확정 ·{" "}
+            총 <strong className="font-black text-brand-black">{status.total}</strong>명 참가 확정 ·{" "}
             <strong className="font-black text-brand-black">{status.cap}</strong>자리 중{" "}
             <strong className="font-black text-brand-point-ink">{status.remaining}</strong>자리 남았어요
           </>

@@ -71,7 +71,7 @@ export default function LoginGateModal({ open, from, title, condition, when, pla
                 <span className="sr-only">참가비</span>
                 {fees.map(f => (
                   <span key={f.label} className="whitespace-nowrap">
-                    {f.label} <strong className="text-[16px] font-black tabular-nums text-brand-black">{f.amount.toLocaleString()}원</strong>{f.suffix}
+                    {f.label} <strong className="text-[16px] font-black tabular-nums text-brand-black">₩{f.amount.toLocaleString()}</strong>{f.suffix}
                   </span>
                 ))}
               </p>

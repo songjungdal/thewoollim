@@ -40,7 +40,7 @@ const SECTIONS = [
     title: "해지·환불",
     items: [
       "마이페이지에서 언제든지 해지할 수 있습니다. 이미 결제한 기간이 끝날 때까지 이용할 수 있습니다.",
-      "결제 후 7일 이내이고 그 기간에 멤버십으로 예약·참여한 적이 없으면 전액 환불합니다.",
+      "결제 후 7일 이내이고 그 기간에 멤버십으로 예약·참가한 적이 없으면 전액 환불합니다.",
     ],
   },
 ];
@@ -68,7 +68,7 @@ export default function MembershipIntro() {
               <p className="text-brand-point text-sm md:text-base font-bold mb-3">매칭파티 · 솔로파티 정기 이용권</p>
               <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4">어울림 멤버십</h1>
               <p className="text-3xl md:text-4xl font-black mb-5">
-                월 <span className="text-brand-point" data-testid="membership-price">{price.toLocaleString("ko-KR")}</span>원
+                월 <span className="text-brand-point" data-testid="membership-price">{won(price)}</span>
               </p>
               <p className="text-gray-300 text-sm md:text-base leading-relaxed break-keep mb-7">
                 매칭파티와 솔로파티 중 내 조건(나이·싱글/돌싱·성별 정원)에 맞는 파티를

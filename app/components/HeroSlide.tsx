@@ -11,6 +11,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import type { HeroSlideData, HeroTone } from "../lib/hero";
+import { stripTitleTag } from "../lib/partyTitle";
 import { HERO_INTERVAL_MS } from "../lib/hero";
 import { HERO_TONE, HERO_BADGE, HERO_TONE_TRANSITION, toneClass, type HeroViewMode } from "./heroTone";
 
@@ -34,6 +35,7 @@ type SlideProps = {
 
 export default function HeroSlide({ slide, mode, active = true, reducedMotion = false, priority = false, firstEntry = false, interactive = true }: SlideProps) {
   const isParty = slide.type === "party";
+  const alt = isParty ? stripTitleTag(slide.alt) : slide.alt;   // 제목 앞의 [3545]는 손님 화면에 보이지 않게
   const ownImage = !!(slide.imagePc || slide.imageMo);
   // 전용 이미지가 없는 파티 슬라이드는 파티 대표이미지(imageUrl)를 흐린 배경 + 원본 비율로 보여주고 흰 글자 고정
   const toneMo: HeroTone = isParty && !ownImage ? "dark" : slide.toneMo;
@@ -54,11 +56,11 @@ export default function HeroSlide({ slide, mode, active = true, reducedMotion = 
     image = mode === "responsive" ? (
       <picture>
         <source media="(min-width: 768px)" srcSet={pcSrc} />
-        <img src={moSrc} alt={slide.alt} loading={loading} fetchPriority={fetchPriority} draggable={false} style={focusStyle} className={imgCls} />
+        <img src={moSrc} alt={alt} loading={loading} fetchPriority={fetchPriority} draggable={false} style={focusStyle} className={imgCls} />
       </picture>
     ) : (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={mode === "pc" ? pcSrc : moSrc} alt={slide.alt} loading={loading} draggable={false} style={focusStyle} className={imgCls} />
+      <img src={mode === "pc" ? pcSrc : moSrc} alt={alt} loading={loading} draggable={false} style={focusStyle} className={imgCls} />
     );
   } else {
     const src = isParty ? (slide.fallbackImage ?? "") : "";
@@ -67,7 +69,7 @@ export default function HeroSlide({ slide, mode, active = true, reducedMotion = 
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt="" aria-hidden="true" loading={loading} draggable={false} className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 brightness-50 select-none" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={slide.alt} loading={loading} fetchPriority={fetchPriority} draggable={false} className="absolute inset-0 w-full h-full object-contain select-none" />
+        <img src={src} alt={alt} loading={loading} fetchPriority={fetchPriority} draggable={false} className="absolute inset-0 w-full h-full object-contain select-none" />
       </>
     );
   }
@@ -134,7 +136,7 @@ export default function HeroSlide({ slide, mode, active = true, reducedMotion = 
       </div>
     );
   } else {
-    const badge = slide.almostFull ? { text: "마감임박", cls: HERO_BADGE.almost } : { text: "모집중", cls: HERO_BADGE.open };
+    const badge = slide.almostFull ? { text: "마감 임박", cls: HERO_BADGE.almost } : { text: "모집 중", cls: HERO_BADGE.open };
     const inside = (
       <>
         <span className={`inline-block rounded-full font-black ${pick(mode, "px-2.5 py-1 text-xs mb-1.5", "px-3 py-1 text-sm mb-3", "px-2.5 py-1 text-xs mb-1.5 md:px-3 md:text-sm md:mb-3")} ${badge.cls}`}>
@@ -145,7 +147,7 @@ export default function HeroSlide({ slide, mode, active = true, reducedMotion = 
           "text-[1.35rem] leading-[1.25] mb-1.5",
           "text-[40px] leading-[1.2] mb-3 max-w-[16em]",
           "text-[1.35rem] leading-[1.25] mb-1.5 md:text-[clamp(1.75rem,2.8vw,2.75rem)] md:leading-[1.2] md:mb-3 md:max-w-[16em]")} ${t("title")}`}>
-          {slide.title}
+          {stripTitleTag(slide.title)}
         </h2>
         {/* 일시 한 줄, 장소(주소) 다음 줄 — 남은 자리는 표시하지 않는다 */}
         <div className={pick(mode, "space-y-0.5 mb-3", "space-y-1 mb-5", "space-y-0.5 mb-3 md:space-y-1 md:mb-5")}>
@@ -166,7 +168,7 @@ export default function HeroSlide({ slide, mode, active = true, reducedMotion = 
     <div className="absolute inset-0">
       {/* 파티 슬라이드는 이미지 전체가 상세 링크 (키보드 이동은 글자 블록 링크 하나로) */}
       {isParty && interactive ? (
-        <Link href={slide.href} aria-label={`${slide.title} 상세 보기`} tabIndex={-1} draggable={false} className="absolute inset-0 block cursor-pointer">
+        <Link href={slide.href} aria-label={`${stripTitleTag(slide.title)} 상세 보기`} tabIndex={-1} draggable={false} className="absolute inset-0 block cursor-pointer">
           {background}
         </Link>
       ) : (

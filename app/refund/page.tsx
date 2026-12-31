@@ -35,7 +35,7 @@ export default function RefundPage() {
               <AlertCircle className="text-red-500 mt-0.5 flex-shrink-0" size={22} />
               <div className="space-y-1.5">
                 <h3 className="text-red-900 font-black text-base md:text-lg leading-snug">꼭 확인해주세요!</h3>
-                <p className="text-red-800 text-sm md:text-base leading-relaxed">파티 참가 확정 이후에는 스케줄 조율 및 노쇼 방지를 위해 환불이 제한될 수 있습니다.</p>
+                <p className="text-red-800 text-sm md:text-base leading-relaxed">환불 금액은 취소를 요청한 날과 파티 날짜에 따라 달라집니다. 파티 5일 전까지는 100% 환불됩니다.</p>
               </div>
             </div>
 
@@ -75,7 +75,7 @@ export default function RefundPage() {
                 </p>
                 <div className="rounded-2xl md:rounded-3xl border-2 border-brand-point/20 overflow-hidden">
                   {[
-                    { when: "파티 5일 전 이상",  rate: "전액 환불", tone: "bg-emerald-50",  label: "text-emerald-700",  badge: "bg-emerald-100 text-emerald-800" },
+                    { when: "파티 5일 전까지",  rate: "전액 환불", tone: "bg-emerald-50",  label: "text-emerald-700",  badge: "bg-emerald-100 text-emerald-800" },
                     { when: "파티 4일 전",       rate: "80% 환불",   tone: "bg-amber-50/60",  label: "text-amber-700",    badge: "bg-amber-100 text-amber-800" },
                     { when: "파티 3일 전",       rate: "50% 환불",   tone: "bg-amber-50/60",  label: "text-amber-700",    badge: "bg-amber-100 text-amber-800" },
                     { when: "파티 2일 전 ~ 당일", rate: "환불 불가",  tone: "bg-red-50/60",     label: "text-red-700",      badge: "bg-red-100 text-red-700" },
@@ -154,7 +154,7 @@ export default function RefundPage() {
                   </li>
                   <li className="flex gap-3">
                     <span className="text-brand-point-ink font-black flex-shrink-0">·</span>
-                    <span>주최측의 사정으로 파티가 취소될 경우 <span className="font-bold text-gray-900">전액 환불</span>해 드립니다.</span>
+                    <span>주최 측의 사정으로 파티가 취소될 경우 <span className="font-bold text-gray-900">전액 환불</span>해 드립니다.</span>
                   </li>
                   <li className="flex gap-3">
                     <span className="text-brand-point-ink font-black flex-shrink-0">·</span>

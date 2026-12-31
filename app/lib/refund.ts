@@ -1,7 +1,7 @@
 /**
  * 어울림 환불 규정 (서버 권위 동일 규정 — api/admin/bookings.php의 관리자 취소 처리와 일치 유지).
  *
- *  파티 5일 전 이상 : 100% 환불
+ *  파티 5일 전까지 : 100% 환불
  *  파티 4일 전      :  80% 환불
  *  파티 3일 전      :  50% 환불
  *  파티 2일 전 이하 :   0% 환불 (불가)
@@ -56,7 +56,7 @@ export function calculateRefund(paidAmount: number, calendarDate: string, now?: 
 
 /** 환불 안내 표 렌더링용 데이터 */
 export const REFUND_TABLE: Array<{ when: string; rate: string; tone: string }> = [
-  { when: "파티 5일 전 이상",      rate: "100% 환불",  tone: "text-emerald-700 bg-emerald-50" },
+  { when: "파티 5일 전까지",        rate: "100% 환불",  tone: "text-emerald-700 bg-emerald-50" },
   { when: "파티 4일 전",          rate: "80% 환불",   tone: "text-amber-700 bg-amber-50" },
   { when: "파티 3일 전",          rate: "50% 환불",   tone: "text-amber-700 bg-amber-50" },
   { when: "파티 2일 전 ~ 당일",   rate: "환불 불가",   tone: "text-red-700 bg-red-50" },

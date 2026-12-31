@@ -32,8 +32,7 @@ export default function AboutPage() {
             <div className="text-gray-600 leading-relaxed font-medium text-base md:text-lg">
               <h2 className="text-3xl md:text-4xl font-black text-gray-900 mb-8 md:mb-10 tracking-tight leading-tight">세상을 울리는 새로운 <span className="text-brand-point-ink">연결</span>,<br />어울림(The Woollim)입니다.</h2>
               <p className="mb-12 md:mb-20 text-gray-700 leading-relaxed">
-                어울림은 서로 다른 사람들이 자연스럽게 만나 특별한 인연이 되는
-                <span className="font-bold text-gray-900"> 매칭 파티 플랫폼</span>입니다.
+                <span className="font-bold text-gray-900">어울림은 분당 미금역에서 로테이션 소개팅을 여는 브랜드입니다.</span>{" "}
                 우리는 숫자와 효율이 지배하는 세상에서 잃어버린
                 <span className="font-bold text-gray-900"> &lsquo;진짜 연결&rsquo;</span>의 가치를 회복하고자 합니다.
               </p>

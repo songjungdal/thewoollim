@@ -1,6 +1,9 @@
 import { partyHasOptions, partyHasDiscount, discountedPrice, type Party } from "./data";
 import { optionsMinPrice } from "./partyOptions";
 import { partyShortDate } from "./partySeo";
+import { partyAgeText, stripTitleTag } from "./partyTitle";
+
+export { partyAgeText };
 
 /*
  * 회차 한 건을 짧게 보여주는 글자 — 참가 화면·메인 달력·로그인 전 안내창 공통 (docs/specs/homepage-improvement-2026-12.md 2단계).
@@ -19,15 +22,8 @@ export const partyWhenText = (p: Party): string => [partyShortDate(p), partyTime
 
 /** "8:8 로테이션 소개팅" — 제목 앞의 [3545] 같은 나이 표시는 뺀다. 참가 구성 파티는 회차마다 정원이 달라 제목만 */
 export function partyKindText(p: Party): string {
-  const name = p.title.replace(/^\s*\[[^\]]*\]\s*/, "").trim() || p.title;
+  const name = stripTitleTag(p.title);
   return partyHasOptions(p) || !(p.maleStock > 0) || !(p.femaleStock > 0) ? name : `${p.maleStock}:${p.femaleStock} ${name}`;
-}
-
-/** "만 35~45세" — 관리자가 적은 대상 문구의 나이. 못 읽으면 신청 가능 나이, 그것도 없으면 "" */
-export function partyAgeText(p: Party): string {
-  const m = /(\d{2})\s*세?\s*[~\-–]\s*만?\s*(\d{2})\s*세/.exec(p.target ?? "");
-  if (m) return `만 ${m[1]}~${m[2]}세`;
-  return p.minAge && p.maxAge ? `만 ${p.minAge}~${p.maxAge}세` : "";
 }
 
 /** "만 35~45세 싱글" — 나이도 혼인 구분도 모르면 관리자가 적은 대상 문구 그대로 */

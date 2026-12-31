@@ -15,7 +15,7 @@ import { AlertCircle, CheckCircle2, Clock, CreditCard, Loader2, XCircle } from "
 import Footer from "../components/Footer";
 import {
   PAYLINK_LIMITS, PAYLINK_PRIVACY_NOTE, PAYLINK_PRIVACY_TEXT, PAYLINK_REFUND_ROWS, PAYLINK_SUPPORT_EMAIL,
-  formatDeadline, formatUseDate, isMobilePhone, won,
+  formatDeadline, formatUseDate, isMobilePhone, wonSign,
 } from "../lib/paylink";
 import { formatKST } from "../lib/datetime";
 
@@ -225,11 +225,11 @@ export default function PayClient() {
 
         {(status === "paid" || status === "partial_cancelled") && (
           <Notice icon={<CheckCircle2 size={28} />} tone="bg-emerald-50 text-emerald-600"
-            title={status === "paid" ? "결제가 완료되었습니다." : `${won(view.cancelledAmount)}이 취소되었습니다.`}>
+            title={status === "paid" ? "결제가 완료되었습니다." : `${wonSign(view.cancelledAmount)}이 취소되었습니다.`}>
             <dl className="mt-5 divide-y divide-gray-100 rounded-2xl bg-gray-50 px-4 text-left">
               <Row label="결제명">{view.title}</Row>
-              <Row label="결제 금액">{won(view.amount)}</Row>
-              {status === "partial_cancelled" && <Row label="취소 금액">{won(view.cancelledAmount)}</Row>}
+              <Row label="결제 금액">{wonSign(view.amount)}</Row>
+              {status === "partial_cancelled" && <Row label="취소 금액">{wonSign(view.cancelledAmount)}</Row>}
               <Row label="결제 일시">{formatKST(view.paidAt).slice(0, 16)}</Row>
             </dl>
             {view.receiptUrl && (
@@ -242,7 +242,7 @@ export default function PayClient() {
           <Notice icon={<XCircle size={28} />} tone="bg-red-50 text-red-500" title="취소된 결제입니다.">
             <dl className="mt-5 divide-y divide-gray-100 rounded-2xl bg-gray-50 px-4 text-left">
               <Row label="결제명">{view.title}</Row>
-              <Row label="취소 금액">{won(view.cancelledAmount)}</Row>
+              <Row label="취소 금액">{wonSign(view.cancelledAmount)}</Row>
             </dl>
           </Notice>
         )}
@@ -252,7 +252,7 @@ export default function PayClient() {
             {/* 1·2. 결제 내용 */}
             <section className="rounded-3xl bg-white p-5 shadow-sm">
               <p className="text-base font-black text-brand-black break-keep">{view.title}</p>
-              <p className="mt-2 text-3xl font-black tracking-tight text-brand-black">{won(view.amount)}</p>
+              <p className="mt-2 text-3xl font-black tracking-tight text-brand-black">{wonSign(view.amount)}</p>
               <dl className="mt-4 divide-y divide-gray-100 border-t border-gray-100">
                 <Row label="이용일">{formatUseDate(view.useDate)}</Row>
                 {view.useInfo && <Row label="이용 시간·장소">{view.useInfo}</Row>}
@@ -340,7 +340,7 @@ export default function PayClient() {
             <button type="button" onClick={pay} disabled={!canPay}
               className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-black text-base font-black text-white transition-colors disabled:bg-gray-300">
               {paying && <Loader2 size={18} className="animate-spin" />}
-              {won(view.amount)} 결제하기
+              {wonSign(view.amount)} 결제하기
             </button>
             {!canPay && !paying && (
               <p className="text-center text-xs font-bold text-gray-500 break-keep">

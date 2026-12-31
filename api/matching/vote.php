@@ -87,7 +87,7 @@ if (is_array($bookings)) {
         }
     }
 }
-if (!$isConfirmed) jsonFail('해당 파티의 참가확정 회원만 투표 가능합니다.', 403);
+if (!$isConfirmed) jsonFail('해당 파티의 참가 확정 회원만 투표 가능합니다.', 403);
 if ($gender === '') {
     // 본인 프로필 gender 로 fallback
     try {

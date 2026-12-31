@@ -13,6 +13,7 @@
  * 동일 숫자라도 성별 namespace 가 달라 '남자 1번' 과 '여자 1번' 은 별개 참가자.
  */
 
+import { stripTitleTag } from "../../lib/partyTitle";
 import { useEffect, useState, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -277,7 +278,7 @@ export default function MatchingResultsPage() {
             aria-label="불러오는 중"
             className="block w-11 h-11 rounded-full border-[3px] border-white/15 border-t-brand-point animate-spin"
           />
-          <p className="text-white/55 font-bold text-sm tracking-wide">투표 정보를 불러오는 중입니다</p>
+          <p className="text-white/55 font-bold text-sm tracking-wide">투표 정보를 불러오는 중이에요</p>
         </main>
       ) : (
       <main className="flex-1 flex items-start justify-center px-4 py-7">
@@ -336,9 +337,9 @@ export default function MatchingResultsPage() {
           ) : !data?.ok || !data.parties || data.parties.length === 0 ? (
             // ─── confirmed 파티 없음 ───
             <div className="bg-white/97 rounded-3xl shadow-2xl p-8 text-center">
-              <h2 className="text-xl font-black text-black mb-3">참가확정된 파티가 없습니다</h2>
+              <h2 className="text-xl font-black text-black mb-3">참가 확정된 파티가 없어요</h2>
               <p className="text-[15px] text-gray-600 font-bold mb-7 leading-relaxed break-keep">
-                매칭 투표는 참가확정 회원만 참여할 수 있어요.<br />참가확정 후 다시 방문해주세요.
+                매칭 투표는 참가 확정된 회원만 할 수 있어요.<br />참가 확정 후 다시 방문해 주세요.
               </p>
               <Link href="/" className="inline-block bg-brand-point text-black px-8 py-4 rounded-2xl font-black active:scale-[0.98] transition-transform">
                 홈페이지로 돌아가기
@@ -402,7 +403,7 @@ export default function MatchingResultsPage() {
                   <p className="text-base font-black text-black mb-4">참가 파티 선택</p>
                   {visibleParties.length === 0 ? (
                     <p className="text-center text-gray-500 font-bold py-6 break-keep">
-                      {monthLabel(selectedMonth)}에는 참가 파티가 없습니다.
+                      {monthLabel(selectedMonth)}에는 참가한 파티가 없어요.
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -418,7 +419,7 @@ export default function MatchingResultsPage() {
                             }`}
                           >
                             {/* 선택 카드(청록 배경) → 글자 검정 */}
-                            <p className="font-black text-lg text-black break-keep">{p.title}</p>
+                            <p className="font-black text-lg text-black break-keep">{stripTitleTag(p.title)}</p>
                             <p className={`text-sm font-bold mt-1 ${active ? "text-black/70" : "text-gray-500"}`}>{p.dateString}</p>
                           </button>
                         );
@@ -436,7 +437,7 @@ export default function MatchingResultsPage() {
                   {selectedParty.voting_status === "closed" && !selectedParty.my_vote && (
                     <div className="text-center py-10">
                       <p className="text-lg font-black text-black mb-3 break-keep">
-                        아직 매칭 투표가<br />시작되지 않았습니다.
+                        아직 매칭 투표가<br />시작되지 않았어요.
                       </p>
                       <p className="text-[15px] text-gray-500 font-bold leading-relaxed break-keep">
                         파티 종료 후 관리자가 투표를<br />활성화하면 안내해 드릴게요.
@@ -449,9 +450,9 @@ export default function MatchingResultsPage() {
                     <div>
                       <div className="text-center py-7 px-5 bg-gray-100 rounded-2xl mb-5">
                         {/* 옅은 회색 배경 → 글자 검정 (청록 배경에서 변경) */}
-                        <p className="text-xl font-black text-black mb-2 break-keep">투표가 완료되었습니다.</p>
+                        <p className="text-xl font-black text-black mb-2 break-keep">투표가 완료되었어요.</p>
                         <p className="text-sm font-bold text-gray-500 break-keep">
-                          마감 전까지는 투표 내용을<br />자유롭게 수정하실 수 있습니다.
+                          마감 전까지는 투표 내용을<br />자유롭게 수정할 수 있어요.
                         </p>
                       </div>
                       {/* 내 투표 요약 */}
@@ -520,7 +521,7 @@ export default function MatchingResultsPage() {
                           {/* 라벨/안내문 — 소프트 그레이 + 모바일 한 단계 축소(짤림 방지, 한 줄 유지) */}
                           <label className="block text-[13px] sm:text-base font-black text-gray-500 mb-1 break-keep">마음에 드는 이성의 번호</label>
                           <p className="text-xs sm:text-sm text-gray-500 font-bold mb-3 break-keep">
-                            이성의 번호는 최소 1명에서 최대 2명까지 입력 가능합니다.
+                            이성의 번호는 최소 1명에서 최대 2명까지 입력할 수 있어요.
                           </p>
                           <div className="grid grid-cols-2 gap-3">
                             <input
@@ -584,7 +585,7 @@ export default function MatchingResultsPage() {
                               <div className="text-center py-6 px-5 bg-brand-point rounded-2xl mb-4">
                                 <p className="text-sm font-black text-black/70 mb-1">[어울림] 축하합니다! 상호 매칭 성공</p>
                                 <p className="text-xl font-black text-black break-keep">
-                                  {m.gender} {m.voter_number}번과<br />매칭이 되었습니다!
+                                  {m.gender} {m.voter_number}번과<br />매칭되었어요!
                                 </p>
                               </div>
                               {/* 나 ♥ 상대 */}
@@ -616,10 +617,10 @@ export default function MatchingResultsPage() {
                         // === 매칭 실패 ===
                         <div className="text-center py-8">
                           <p className="text-lg font-black text-black mb-3 leading-relaxed break-keep">
-                            아쉽게도 이번 파티에서는<br />인연이 닿지 않았습니다.
+                            아쉽게도 이번 파티에서는<br />인연이 닿지 않았어요.
                           </p>
                           <p className="text-[15px] text-gray-600 font-bold mb-7 leading-relaxed break-keep">
-                            오늘의 즐거웠던 기억이 조만간 더 멋진<br />인연으로 이어질 발판이 되시기를 바랍니다.
+                            오늘의 즐거웠던 기억이 조만간 더 멋진<br />인연으로 이어질 발판이 되기를 바라요.
                           </p>
                           <div className="flex flex-col gap-3">
                             <Link href="/" className="bg-black text-white px-7 py-4 rounded-2xl font-black active:scale-[0.98] transition-transform">
