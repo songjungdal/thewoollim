@@ -57,6 +57,7 @@ export type Booking = {
   // 파티 취소로 취소된 예약 (docs/specs/party-recruit-close-cancel.md) — 무통장 입금 완료 예약은 환불 송금 상태
   cancelReason?: "party_cancelled" | "participation_declined"; // 뒤는 참가 거절(전액 환불)
   manualRefundStatus?: "pending" | "done";
+  refundRequestAmount?: number; // 취소 요청 중 — 요청할 때 서버가 저장한 환불 예정 금액 (옛 예약에는 없음)
   createdAt: string;
   updatedAt: string;
 };

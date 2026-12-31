@@ -3,7 +3,7 @@
  * 회원 본인 예약 목록 조회 (마이페이지).
  *
  * GET ?email=<x> → Booking[]
- *   { id, partyId, status, paymentId?, total?, createdAt, updatedAt, optionId?, optionName?, sessionIds?, sessionTimes? }
+ *   { id, partyId, status, paymentId?, total?, createdAt, updatedAt, optionId?, optionName?, sessionIds?, sessionTimes?, refundRequestAmount?(취소 요청 중) }
  *
  * 본인 데이터만 — email 파라미터가 세션 이메일과 일치해야 함.
  *
@@ -59,6 +59,16 @@ foreach ($d as $b) {
         $row['paymentMethod'] = (string)($b['paymentMethod'] ?? '') === 'vbank' ? 'vbank' : 'card';
         if (is_array($b['manualRefund'] ?? null)) {
             $row['manualRefundStatus'] = (string)($b['manualRefund']['status'] ?? '') === 'done' ? 'done' : 'pending';
+        }
+        unset($row);
+    }
+    // 취소 요청 중 — 요청할 때 저장한 환불 예정 금액과 결제수단 (마이페이지 안내용, docs/specs/apply-flow-copy-cleanup.md B-2)
+    //  금액은 cancel-request.php 가 저장한 값 그대로. 저장값이 없는 옛 예약은 금액을 보내지 않는다
+    if ((string)($b['status'] ?? '') === 'cancel_requested') {
+        $row = &$out[count($out) - 1];
+        $row['paymentMethod'] = (string)($b['paymentMethod'] ?? '') === 'vbank' ? 'vbank' : 'card';
+        if (isset($b['refundRequestAmount']) && is_numeric($b['refundRequestAmount'])) {
+            $row['refundRequestAmount'] = (int)$b['refundRequestAmount'];
         }
         unset($row);
     }

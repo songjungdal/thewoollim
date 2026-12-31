@@ -9,7 +9,8 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useAuth, calcCouponDiscount } from "../context/AuthContext";
 import { useParties, PARTIES_NOT_LOADED } from "../lib/useParties";
-import { linePriceFor, partyHasOptions, partyOptionById, recruitClosedForLine, recruitClosingSoon, withLiveCounts, VBANK_ACCOUNT_LINE } from "../lib/data";
+import { linePriceFor, partyHasOptions, partyOptionById, recruitClosedForLine, recruitClosingSoon, withLiveCounts, partyTypeOf, PARTY_TYPE_LABELS, VBANK_ACCOUNT_LINE } from "../lib/data";
+import { tidyDateText, vbankNextText } from "../lib/bookingView";
 import { useMinuteNow } from "../lib/useMinuteNow";
 import { track } from "../lib/analytics";
 import PhotoGateModal from "../components/PhotoGateModal";
@@ -210,7 +211,7 @@ function CheckoutContent() {
     return (
       <div className="flex flex-col min-h-screen">
         <Header />
-        <main className="flex-1 flex items-center justify-center px-4">
+        <main className="flex-1 flex items-center justify-center px-4 py-24">
           <div className="text-center">
             {/* 결제 실패 redirect(?error=...)는 파티 id 없이 돌아오므로 이 화면에서 실패 사유를 안내 */}
             {errorMsg ? (
@@ -218,15 +219,19 @@ function CheckoutContent() {
                 결제 실패: {errorMsg}
               </p>
             ) : (
-              <p className="text-xl font-bold mb-4">파티를 찾을 수 없습니다.</p>
+              <p className="text-xl font-bold mb-4">결제할 회차가 없어요.</p>
             )}
-            <Link href="/#apply" className="text-brand-point-ink underline font-bold">목록으로 돌아가기</Link>
+            <Link href="/#schedule" className="inline-flex min-h-12 items-center rounded-xl bg-brand-black px-8 font-bold text-white no-underline transition-colors hover:bg-brand-point hover:text-black">일정 보기</Link>
           </div>
         </main>
         <Footer />
       </div>
     );
   }
+
+  // 무통장 신청 뒤 안내 — 매칭파티와 솔로파티를 함께 결제하면 종류별로 나눠 적는다
+  const vbankTypes = [...new Set(parties.map(partyTypeOf))];
+  const vbankNextTexts = vbankTypes.map(t => (vbankTypes.length > 1 ? `${PARTY_TYPE_LABELS[t]}: ` : "") + vbankNextText(parties.find(p => partyTypeOf(p) === t)));
 
   const orderName = totalQty === 1
     ? parties[0].title
@@ -437,7 +442,7 @@ function CheckoutContent() {
 
                     <dl className="space-y-2 md:space-y-2.5 text-sm md:text-base">
                       {[
-                        { label: "일시", value: party.dateString },
+                        { label: "일시", value: tidyDateText(party.dateString) },
                         { label: "장소", value: party.location },
                         { label: "대상", value: party.target },
                       ].map(row => (
@@ -665,7 +670,7 @@ function CheckoutContent() {
                 <h3 className="font-black text-lg md:text-xl text-brand-black">참가 신청이 접수되었습니다</h3>
               </div>
               <p className="text-sm md:text-base text-gray-700 font-medium leading-relaxed break-keep mb-4">
-                파티 참가 신청이 정상적으로 접수되었습니다. 아래 안내해 드리는 계좌로 입금해 주시면 확인 후 최종 확정해 드립니다.
+                파티 참가 신청이 정상적으로 접수되었습니다. 아래 계좌로 입금해 주세요.
               </p>
               <div className="rounded-2xl border-2 border-[#F6B26B] bg-[#F6B26B]/10 p-4 md:p-5 space-y-1.5 mb-4">
                 <div className="flex justify-between gap-3 text-sm md:text-base font-bold text-brand-black">
@@ -679,7 +684,7 @@ function CheckoutContent() {
               </div>
               <ul className="text-xs md:text-sm text-gray-600 font-medium leading-relaxed break-keep space-y-2 mb-6 list-disc pl-4">
                 <li>마감 임박인 파티의 경우, 입금 순으로 선착순 마감될 수 있는 점 양해 부탁드립니다.</li>
-                <li>입금 확인 완료 시 마이페이지의 내 예약 현황에서 참가확정 상태를 확인하실 수 있으며, 카카오톡 또는 문자로 알림을 드립니다.</li>
+                {vbankNextTexts.map(t => <li key={t}>{t}</li>)}
                 <li>원활한 파티 진행(성비 조율 및 좌석 확정)을 위해 신청 후 2시간 이내 미입금 시 신청이 자동 취소될 수 있습니다.</li>
               </ul>
               <button

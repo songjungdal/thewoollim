@@ -80,6 +80,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const { isLoggedIn, addToCart, profile, partyCounts, cart, bookings, verifySession } = useAuth();
   // 이미 신청한 파티 — cancelled 가 아닌 모든 booking 상태(결제완료/확정대기/참가확정)를 차단 사유로 간주
   const alreadyBooked = bookings.some(b => b.partyId === id && b.status !== "cancelled");
+  const cancelRequested = bookings.some(b => b.partyId === id && b.status === "cancel_requested");   // 버튼 글자만 다르다. 다시 신청할 수 없는 것은 같다
 
   // 행사 일시 경과 여부 — KST 기준 오늘 날짜 > calendarDate (YYYY-MM-DD) 면 종료
   //   정적 HTML(빌드)과 첫 화면이 같도록 서버·하이드레이션 단계에선 "" (종료 아님), 그 뒤 브라우저 날짜로 다시 그린다
@@ -471,7 +472,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
     const label = isCancelled
       ? "취소된 파티"
       : alreadyBooked
-      ? "이미 신청된 파티"
+      ? (cancelRequested ? "취소 요청 중" : "이미 신청된 파티")
       : stock.allFull
         ? "모집 마감"
         : userGender === "남성" && stock.maleFull
