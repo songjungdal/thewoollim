@@ -14,7 +14,7 @@ import { useAuth, calcCouponDiscount, type BookingStatus, type Booking } from ".
 import MembershipSection from "./MembershipSection";
 import VerificationSection from "./VerificationSection";
 import { useParties, PARTIES_NOT_LOADED } from "../lib/useParties";
-import { canRequestCancel, tidyDateText, vbankNextText } from "../lib/bookingView";
+import { DEPOSIT_UNCONFIRMED_TEXT, canRequestCancel, tidyDateText, vbankNextText } from "../lib/bookingView";
 import { kstYmd } from "../lib/datetime";
 import { useMinuteNow } from "../lib/useMinuteNow";
 import { fetchVerificationState, photoGateCode, withRedirect, type VerificationState } from "../lib/verification";
@@ -568,7 +568,9 @@ export default function MyPage() {
                                     {/* 취소 요청 중 — 요청할 때 서버가 저장한 금액만 보여준다. 다시 계산하지 않는다. 금액이 없는 옛 예약은 금액 줄 없음 */}
                                     {b.status === "cancel_requested" && (
                                       <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm break-keep" data-testid="cancel-refund-info">
-                                        {b.refundRequestAmount === 0 ? (
+                                        {b.depositUnconfirmed ? (
+                                          <p className="font-bold leading-relaxed text-gray-800">{DEPOSIT_UNCONFIRMED_TEXT}</p>
+                                        ) : b.refundRequestAmount === 0 ? (
                                           <p className="font-bold text-gray-800">환불 규정에 따라 환불되는 금액이 없어요.</p>
                                         ) : (
                                           <>

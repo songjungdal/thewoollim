@@ -581,7 +581,7 @@ function CheckoutContent() {
               </div>
               <p className="text-[13px] md:text-sm text-gray-500 font-medium leading-relaxed mt-3 break-keep">
                 &apos;입금 신청하기&apos;를 누르면 참가 신청이 접수되고, 위 계좌로 입금해 주시면 운영팀 확인 후 확정돼요.
-                신청 후 2시간 이내 미입금 시 자동 취소될 수 있어요.
+                2시간 안에 입금해 주세요. 입금이 늦으면 신청이 취소될 수 있어요.
               </p>
             </div>
           )}
@@ -687,7 +687,7 @@ function CheckoutContent() {
               <ul className="text-xs md:text-sm text-gray-600 font-medium leading-relaxed break-keep space-y-2 mb-6 list-disc pl-4">
                 <li>마감 임박인 파티는 입금한 순서대로 마감될 수 있어요.</li>
                 {vbankNextTexts.map(t => <li key={t}>{t}</li>)}
-                <li>원활한 파티 진행(성비 조율 및 좌석 확정)을 위해 신청 후 2시간 이내 미입금 시 신청이 자동 취소될 수 있어요.</li>
+                <li>2시간 안에 입금해 주세요. 입금이 늦으면 신청이 취소될 수 있어요.</li>
               </ul>
               <button
                 type="button"

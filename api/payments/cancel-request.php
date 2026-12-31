@@ -43,6 +43,7 @@ if (!is_array($bookings)) $bookings = [];
 
 $found = false;
 $quote = null;
+$depositUnconfirmed = false;
 foreach ($bookings as &$b) {
     if (!is_array($b)) continue;
     if ((string)($b['id'] ?? '') === $bid) {
@@ -65,6 +66,7 @@ foreach ($bookings as &$b) {
             $b['refundRequestRate']   = $quote['rate'];
             $b['refundRequestAmount'] = $quote['amount'];
         }
+        $depositUnconfirmed = bookingDepositUnconfirmed($b);   // 접수 안내 문구용 — 저장하는 금액은 바꾸지 않는다
         $found = true;
         break;
     }
@@ -83,4 +85,5 @@ jsonOut([
     'ok'           => true,
     'refundAmount' => $quote['amount'] ?? null,
     'refundRate'   => $quote['rate'] ?? null,
+    'depositUnconfirmed' => $depositUnconfirmed,
 ]);

@@ -39,6 +39,7 @@ type AdminUser = {
 type BookingRow = {
   id: string; partyId: string; status: string; createdAt: string; total?: number;
   paymentMethod?: string | null; // 'vbank' = 무통장 입금 (v7.0)
+  vbankPaidAt?: string | null;   // 무통장 입금 확인 시각 — [결제확인]을 눌렀을 때만 있다
   couponCode?: string | null;    // 이 예약에 적용된 쿠폰 코드 (쿠폰을 안 썼으면 null/없음)
   userEmail: string; userName: string; userGender: string; userPhone: string;
   userMbti?: string; userJob?: string; userBirthDate?: string;
@@ -1511,8 +1512,10 @@ export default function AdminDashboard() {
   };
 
   // 취소요청 승인(환불 처리) — 카드: Toss 취소 API / 무통장: 상태만 변경. 인원 카운트는 미변경 (v7.0)
-  const approveCancelRequest = async (email: string, bookingId: string, isVbank: boolean) => {
+  const approveCancelRequest = async (email: string, bookingId: string, isVbank: boolean, depositUnconfirmed: boolean) => {
     if (!confirm("환불을 진행하겠습니까?")) return;
+    // 입금 확인 기록이 없는 무통장 — 통장 확인을 한 번 더 묻는다
+    if (depositUnconfirmed && !confirm("통장에서 입금 내역을 확인하셨나요?")) return;
     const res = await fetch("/api/admin/bookings.php", {
       method: "POST", credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -3790,6 +3793,8 @@ export default function AdminDashboard() {
                           const party   = PARTIES.find(p => p.id === b.partyId);
                           const isVbank = b.paymentMethod === "vbank";
                           const done    = b.status === "refund_completed";
+                          // 무통장인데 [결제확인] 기록이 없는 취소요청 (api/lib.php bookingDepositUnconfirmed 와 같은 기준)
+                          const depositUnconfirmed = !done && isVbank && !b.vbankPaidAt;
                           // 환불받을 금액 — 환불 완료 건은 실제 환불액, 취소요청 건은 요청한 날 기준으로 서버가 저장한 금액
                           // (저장값이 없는 예전 요청은 요청 시각 기준으로 계산 — api/admin/bookings.php approve_refund 와 같은 규칙)
                           const refund = done && typeof b.refundAmount === "number"
@@ -3811,6 +3816,10 @@ export default function AdminDashboard() {
                                 <span className="md:hidden text-[13px] font-bold text-gray-500">환불받을 금액</span>
                                 <span>₩{(refund?.refund ?? 0).toLocaleString()}
                                 {refund && <span className="text-gray-500 font-medium text-xs"> ({refund.label})</span>}</span>
+                                {/* PC 는 상태 칸이 표 오른쪽에서 잘릴 수 있어 금액 아래에 둔다 (모바일은 상태 옆) */}
+                                {depositUnconfirmed && (
+                                  <span className="hidden md:block w-fit ml-auto mt-1 px-2 py-0.5 rounded-full text-xs font-black bg-danger text-white">입금 확인 기록 없음</span>
+                                )}
                               </td>
                               <td className="order-6 flex justify-between gap-3 py-0.5 text-[13px] md:text-xs md:table-cell md:px-3 md:py-3 font-mono md:max-w-[200px] md:truncate" title={b.userEmail}><span className="md:hidden text-gray-500 font-medium flex-shrink-0">이메일</span><span className="min-w-0 break-all text-right md:text-left">{b.userEmail}</span></td>
                               <td className="order-4 flex justify-between gap-3 py-0.5 text-[13px] md:text-xs md:table-cell md:px-3 md:py-3 font-bold md:text-brand-black"><span className="md:hidden text-gray-500 font-medium flex-shrink-0">이름</span>{b.userName}</td>
@@ -3820,12 +3829,15 @@ export default function AdminDashboard() {
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-black ${done ? "bg-gray-200 text-gray-600" : "bg-[#f4cccc] text-danger"}`}>
                                   {done ? "환불 완료" : "취소요청"}
                                 </span>
+                                {depositUnconfirmed && (
+                                  <span className="md:hidden ml-1.5 inline-block px-2 py-0.5 rounded-full text-xs font-black bg-danger text-white">입금 확인 기록 없음</span>
+                                )}
                               </td>
                               <td className="order-10 pt-3 md:pt-0 md:table-cell md:px-3 md:py-3">
                                 {done ? (
                                   <span className="inline-flex items-center gap-1 text-gray-500 font-bold text-[13px] md:text-xs"><CheckCircle2 size={13} /> 환불 완료</span>
                                 ) : (
-                                  <button type="button" onClick={() => approveCancelRequest(b.userEmail, b.id, isVbank)}
+                                  <button type="button" onClick={() => approveCancelRequest(b.userEmail, b.id, isVbank, depositUnconfirmed)}
                                     className="w-full md:w-auto justify-center inline-flex items-center gap-1 bg-danger text-white px-2.5 md:px-3 py-1.5 rounded-lg text-sm md:text-xs font-black hover:brightness-110 transition-all min-h-11 md:min-h-0">
                                     <RotateCcw size={11} /> 취소승인처리
                                   </button>
