@@ -58,6 +58,7 @@ export type Booking = {
   cancelReason?: "party_cancelled" | "participation_declined"; // 뒤는 참가 거절(전액 환불)
   manualRefundStatus?: "pending" | "done";
   refundRequestAmount?: number; // 취소 요청 중 — 요청할 때 서버가 저장한 환불 예정 금액 (옛 예약에는 없음)
+  depositUnconfirmed?: boolean;  // 취소 요청 중 — 무통장인데 입금 확인 기록(vbankPaidAt)이 없음
   createdAt: string;
   updatedAt: string;
 };

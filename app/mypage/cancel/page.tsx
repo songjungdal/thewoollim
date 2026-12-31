@@ -10,7 +10,7 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { useAuth } from "../../context/AuthContext";
 import { useParties } from "../../lib/useParties";
-import { canRequestCancel, tidyDateText } from "../../lib/bookingView";
+import { DEPOSIT_UNCONFIRMED_TEXT, canRequestCancel, tidyDateText } from "../../lib/bookingView";
 import { calculateRefund, refundRateLabel, REFUND_TABLE } from "../../lib/refund";
 import { kstYmd } from "../../lib/datetime";
 
@@ -69,7 +69,10 @@ function CancelRequest() {
       const d = await res.json();
       if (d?.ok) {
         // 서버가 요청한 날 기준으로 확정한 환불 금액 (파티 날짜를 몰라 계산하지 못했으면 생략)
-        const fixed = typeof d.refundAmount === "number"
+        //  무통장인데 입금 확인 기록이 없으면 금액 대신 안내 문구
+        const fixed = d.depositUnconfirmed
+          ? `\n${DEPOSIT_UNCONFIRMED_TEXT}`
+          : typeof d.refundAmount === "number"
           ? `\n환불 예정 금액: ₩${d.refundAmount.toLocaleString()} (${refundRateLabel(d.refundRate ?? 0)}, 오늘 요청 기준으로 확정)`
           : "";
         alert(`어울림 운영팀으로 취소 요청이 정상적으로 접수되었습니다.${fixed}\n운영팀에서 확인 후 빠르게 처리해 드리겠습니다. 감사합니다.`);

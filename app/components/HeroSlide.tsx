@@ -131,7 +131,7 @@ export default function HeroSlide({ slide, mode, active = true, reducedMotion = 
           "mt-1.5 text-[13px] leading-relaxed",
           "mt-3 text-[18px] leading-[1.6]",
           "mt-1.5 text-[13px] leading-relaxed md:mt-3 md:text-[clamp(15px,1.25vw,18px)] md:leading-[1.6]")} ${t("body")}`}>
-          숫자와 스펙으로 재단되는 관계를 넘어, 모든 인연과 깊게 마주하는 로테이션 매칭파티를 경험하세요.
+          한자리에서 8명의 이성을 한 분씩 만나 1:1로 대화해요. 혼자 오셔도 괜찮아요.
         </p>
       </div>
     );

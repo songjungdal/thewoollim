@@ -616,6 +616,11 @@ function bookingHoldsSeat(array $b): bool {
     return false;
 }
 
+/** 무통장 예약인데 관리자 [결제확인] 기록(vbankPaidAt)이 없는지 — 취소 요청 안내 문구용. 이미 입금했을 수도 있어 금액은 바꾸지 않는다 */
+function bookingDepositUnconfirmed(array $b): bool {
+    return (string)($b['paymentMethod'] ?? '') === 'vbank' && empty($b['vbankPaidAt']);
+}
+
 /** 예약 파일 전체로 참가확정 인원을 다시 센다 — bookingHoldsSeat 인 예약만, 참가 구성 예약은 저장된 회차마다 */
 function rebuildConfirmedCounts(): array {
     $counts = [];

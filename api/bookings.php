@@ -3,7 +3,7 @@
  * 회원 본인 예약 목록 조회 (마이페이지).
  *
  * GET ?email=<x> → Booking[]
- *   { id, partyId, status, paymentId?, total?, createdAt, updatedAt, optionId?, optionName?, sessionIds?, sessionTimes?, refundRequestAmount?(취소 요청 중) }
+ *   { id, partyId, status, paymentId?, total?, createdAt, updatedAt, optionId?, optionName?, sessionIds?, sessionTimes?, refundRequestAmount?·depositUnconfirmed?(취소 요청 중) }
  *
  * 본인 데이터만 — email 파라미터가 세션 이메일과 일치해야 함.
  *
@@ -70,6 +70,8 @@ foreach ($d as $b) {
         if (isset($b['refundRequestAmount']) && is_numeric($b['refundRequestAmount'])) {
             $row['refundRequestAmount'] = (int)$b['refundRequestAmount'];
         }
+        // 무통장인데 입금 확인 기록이 없음 — 화면은 금액 대신 안내 문구를 보여준다 (저장된 금액은 그대로)
+        if (bookingDepositUnconfirmed($b)) $row['depositUnconfirmed'] = true;
         unset($row);
     }
     // 참가 구성 예약 — 결제 시점 사본 (항목 이름·포함 회차·회차 시작 시각)
