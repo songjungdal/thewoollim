@@ -13,7 +13,7 @@ export type Participant = {
   jobVerified?: boolean; // 직업 인증 회원 (매칭파티만, docs/specs/photo-job-verification.md 2-4)
 };
 
-/** 성별 자리 현황 — 머리 카드(n/정원·진행바·잔여석)에만 쓴다. booked 는 참가확정 인원(관리자가 [참가확정]을 누른 예약만) */
+/** 성별 자리 현황 — 머리 카드(n/정원·진행바·잔여석)에만 쓴다. booked 는 테스트 회원을 뺀 참가확정 인원(보여주는 값), remaining·full 은 실제 확정 인원 기준 */
 export type GenderSeats = { booked: number; cap: number; remaining: number; full: boolean };
 
 /** 명단 제목 아래 한 줄 — 진행 중(참가확정 인원 기준) / 신청자 없음 / 마감 */
