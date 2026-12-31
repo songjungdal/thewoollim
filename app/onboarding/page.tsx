@@ -251,8 +251,8 @@ export default function OnboardingPage() {
           </button>
 
           <p className="text-xs text-gray-500 font-medium text-center leading-relaxed pt-1">
-            필수 정보는 프로필 카드 작성 시 반드시 필요합니다.<br className="sm:hidden" />
-            저장 후에는 이름·성별·생년월일이 본인인증 정보로 잠깁니다.
+            필수 정보는 프로필 카드 작성 시 꼭 필요해요.<br className="sm:hidden" />
+            저장 후에는 이름·성별·생년월일이 본인인증 정보로 잠겨요.
           </p>
         </form>
       </motion.div>

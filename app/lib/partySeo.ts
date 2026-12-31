@@ -1,5 +1,6 @@
 import { dateOnly, partyHasOptions, partyStockStatus, partyTypeOf, priceForGender, PARTY_TYPE_LABELS, type Party } from "./data";
 import { optionsMinPrice } from "./partyOptions";
+import { partyDisplayTitle, stripTitleTag } from "./partyTitle";
 import { absoluteUrl, SITE_ORIGIN, SITE_NAME } from "./seo";
 
 /*
@@ -7,9 +8,9 @@ import { absoluteUrl, SITE_ORIGIN, SITE_NAME } from "./seo";
  * 빌드 시점 데이터로 만들기 때문에 신청 상태·가격은 마지막 빌드 기준이다 (화면은 열린 뒤 실시간 값으로 바뀜).
  */
 
-const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+const won = (n: number) => `₩${n.toLocaleString("ko-KR")}`;
 
-/** 화면 상세와 같은 기준의 참가비 문구 — "남성 50,000원 · 여성 40,000원" / 참가 구성 파티는 "30,000원부터". 할인율이 있으면 할인가 */
+/** 화면 상세와 같은 기준의 참가비 문구 — "남성 ₩50,000 · 여성 ₩40,000" / 참가 구성 파티는 "₩30,000부터". 할인율이 있으면 할인가 */
 export function partyPriceText(p: Party): string {
   if (partyHasOptions(p) && p.options) return `${won(optionsMinPrice(p.options))}부터`;
   const male = priceForGender(p, "남성");
@@ -28,22 +29,24 @@ export function partyShortDate(p: Party): string {
   return `${mo}월 ${d}일(${weekday})`;
 }
 
-/** 제목·설명용 지역 — 메인 분류 지역(성남·수원·서울 등). 없거나 "기타"면 장소(location) 그대로 */
+/** 제목·설명용 장소 — 관리자 "짧은 장소명"(분당 미금역) → 메인 분류 지역(성남·수원·서울 등, "기타" 제외) → 장소(location) 그대로 */
 export function partyPlaceLabel(p: Party): string {
+  const short = p.locationShort?.trim();
+  if (short) return short;
   return p.locationTag && p.locationTag !== "기타" ? p.locationTag : p.location;
 }
 
-/** "[3545] 티타임 소개팅 | 10월 17일(토) 성남 | 어울림 매칭파티" — 본문·Event 의 장소는 전체 주소 그대로 */
+/** "만 35~45세 로테이션 소개팅 | 1월 9일(토) 분당 미금역 | 어울림 매칭파티" — 본문·Event 의 장소는 전체 주소 그대로 */
 export function partyTitle(p: Party): string {
   const where = [partyShortDate(p), partyPlaceLabel(p)].filter(Boolean).join(" ");
-  return [p.title, where, `어울림 ${PARTY_TYPE_LABELS[partyTypeOf(p)]}`].filter(Boolean).join(" | ");
+  return [partyDisplayTitle(p), where, `어울림 ${PARTY_TYPE_LABELS[partyTypeOf(p)]}`].filter(Boolean).join(" | ");
 }
 
 /** 검색 결과 설명 — 일시·지역·대상·참가비 + 관리자 소개글 앞부분 (최대 약 160자) */
 export function partyDescription(p: Party): string {
   const type = PARTY_TYPE_LABELS[partyTypeOf(p)];
   const time = (p.dateString || "").match(/\d{1,2}:\d{2}/)?.[0] ?? "";
-  const head = `${[partyShortDate(p), time, partyPlaceLabel(p)].filter(Boolean).join(" ")}에서 열리는 어울림 ${type} '${p.title}'.`;
+  const head = `${[partyShortDate(p), time, partyPlaceLabel(p)].filter(Boolean).join(" ")}에서 열리는 어울림 ${type} '${stripTitleTag(p.title)}'.`;
   const facts = [p.target && `대상 ${p.target}`, `참가비 ${partyPriceText(p)}`].filter(Boolean).join(", ");
   const intro = (p.description || "").replace(/\s+/g, " ").trim();
   const text = [head, facts ? `${facts}.` : "", intro].filter(Boolean).join(" ");
@@ -100,7 +103,7 @@ export function partyEventJsonLd(p: Party, now: Date = new Date()) {
   return {
     "@context": "https://schema.org",
     "@type": "Event",
-    name: p.title,
+    name: partyDisplayTitle(p),
     description: partyDescription(p),
     ...(start ? { startDate: start } : {}),
     eventStatus: p.cancelledAt ? "https://schema.org/EventCancelled" : "https://schema.org/EventScheduled",

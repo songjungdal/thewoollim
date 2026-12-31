@@ -424,7 +424,7 @@ function LoginContent() {
                     transition={{ duration: 0.3 }}
                   >
                     <h2 className="text-3xl font-black mb-2 tracking-tight">반가워요!</h2>
-                    <p className="text-gray-500 mb-10 font-medium">어울림의 새로운 소식을 확인해보세요.</p>
+                    <p className="text-gray-500 mb-10 font-medium">로그인하고 신청을 이어서 진행하세요.</p>
 
                     <form className="space-y-6" onSubmit={handleLogin}>
                       <div>

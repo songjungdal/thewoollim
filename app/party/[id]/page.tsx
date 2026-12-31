@@ -3,6 +3,7 @@ import PartyClientView from "./PartyClientView";
 import JsonLd from "../../components/JsonLd";
 import { getBuildTimeParties } from "../../lib/buildParties";
 import { pageMetadata } from "../../lib/seo";
+import { partyDisplayTitle } from "../../lib/partyTitle";
 import { partyTitle, partyDescription, partyEventJsonLd } from "../../lib/partySeo";
 
 // NextJS Static Routes generation (output: "export")
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title: partyTitle(party),
     description: partyDescription(party),
     path: `/party/${id}/`,
-    image: shareImage ? { url: shareImage, alt: party.title } : undefined,
+    image: shareImage ? { url: shareImage, alt: partyDisplayTitle(party) } : undefined,
   });
 }
 

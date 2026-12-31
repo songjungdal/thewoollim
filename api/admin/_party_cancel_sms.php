@@ -66,6 +66,7 @@ if (!function_exists('notifyPartyCancelSms')) {
      * @param string $kind 'card' | 'card_manual' | 'card_manual_done' | 'vbank_paid' | 'vbank_pending'
      */
     function partyCancelSmsText(array $party, string $kind, int $amount, string $reason): string {
+        $reason = str_replace('주최측', '주최 측', $reason);   // 손님 화면과 같은 띄어쓰기 — 저장된 사유는 그대로
         $cd = (string)($party['calendarDate'] ?? '');
         $mmdd = preg_match('/^\d{4}-(\d{2})-(\d{2})$/', $cd, $m) ? "{$m[1]}/{$m[2]}" : '';
         $title = (string)($party['title'] ?? '');

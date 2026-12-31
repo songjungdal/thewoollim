@@ -49,7 +49,7 @@ const dayLabel = (ymd: string) => {
 
 const BADGE: Record<SessionStatus, { label: string; cls: string }> = {
   open:  { label: "모집 중",   cls: "bg-brand-point text-black" },
-  soon:  { label: "마감임박",  cls: "bg-danger text-white" },
+  soon:  { label: "마감 임박", cls: "bg-danger text-white" },
   full:  { label: "마감",      cls: "bg-gray-900 text-white" },
   ended: { label: "모집종료",  cls: "bg-gray-200 text-gray-700" },
 };
@@ -179,7 +179,7 @@ export default function PartyCalendar({ parties, loadState, onReload, now }: {
   return (
     <section ref={sectionRef} id="schedule" aria-label="파티 일정" className="scroll-mt-[72px] bg-white px-4 py-8 md:px-6 md:py-14 lg:scroll-mt-24">
       {/* 예전 "파티 신청" 카드 목록 주소(/#apply)도 달력으로 */}
-      <div id="apply" className="scroll-mt-[72px] lg:scroll-mt-24" />
+      <div id="apply" className="scroll-mt-[104px] lg:scroll-mt-[136px]" />
       <div className="mx-auto max-w-[1120px]">
         <h2 className="text-[24px] font-black tracking-tight md:text-[34px]">날짜를 골라 신청하세요</h2>
 
@@ -198,7 +198,7 @@ export default function PartyCalendar({ parties, loadState, onReload, now }: {
           </div>
         ) : types.length === 0 ? (
           <div className="mt-5 rounded-2xl border border-gray-200 px-6 py-14 text-center">
-            <p className="text-[15px] font-bold text-gray-700">지금 신청할 수 있는 일정이 없습니다.</p>
+            <p className="text-[15px] font-bold text-gray-700">지금 신청할 수 있는 일정이 없어요.</p>
             <p className="mt-1.5 text-[14px] text-gray-500">새 일정이 열리면 이곳에 안내해 드릴게요.</p>
           </div>
         ) : (
@@ -302,7 +302,7 @@ export default function PartyCalendar({ parties, loadState, onReload, now }: {
                   <SessionBox key={s.party.id} session={s} now={now} showTime={pickedSessions.length > 1} onOpen={saveReturn} />
                 )) : (
                   <div className="rounded-2xl border border-gray-200 px-5 py-10 text-center">
-                    <p className="text-[15px] font-bold text-gray-700 break-keep">{age !== null ? `만 ${age}세가 참가할 수 있는 회차가 아직 없어요.` : "지금 신청할 수 있는 일정이 없습니다."}</p>
+                    <p className="text-[15px] font-bold text-gray-700 break-keep">{age !== null ? `만 ${age}세가 참가할 수 있는 회차가 아직 없어요.` : "지금 신청할 수 있는 일정이 없어요."}</p>
                     {age !== null && (
                       <button type="button" onClick={() => { setAgeChoice(null); resetPick(); }} className="mt-4 h-11 rounded-full border border-gray-300 px-5 text-[14px] font-bold hover:border-brand-black">전체 나이 보기</button>
                     )}

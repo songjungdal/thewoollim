@@ -13,6 +13,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import HeroSlide, { HeroIndicators, heroSlideKey } from "./HeroSlide";
+import type { Party } from "../lib/data";
+import { partyDisplayTitle } from "../lib/partyTitle";
 import { DEFAULT_BRAND_SLIDE, HERO_DEFAULT_TITLE, HERO_INTERVAL_MS, normalizeHeroSlides, type HeroSlideData } from "../lib/hero";
 
 const FALLBACK_SLIDES: HeroSlideData[] = [DEFAULT_BRAND_SLIDE];
@@ -21,7 +23,7 @@ const HERO_FETCH_TIMEOUT_MS = 5000;
 const noSubscribe = () => () => {};
 const readCache = () => { try { return localStorage.getItem(HERO_CACHE_KEY); } catch { return null; } };
 
-export default function HeroSlider() {
+export default function HeroSlider({ parties }: { parties: Party[] }) {
   // 슬라이드 = 서버 응답 → (없으면) 지난 방문 때 저장한 응답 → (실패·시간 초과면) 기본 브랜드 1장.
   // 셋 다 없으면 null — 검은 화면만(크기는 같게). 저장값은 서버 HTML 과 어긋나지 않게 useSyncExternalStore 로 읽는다.
   const cachedRaw = useSyncExternalStore(noSubscribe, readCache, () => null);
@@ -43,6 +45,10 @@ export default function HeroSlider() {
   const count = reduced ? 1 : list.length;            // 동작 줄이기 설정이면 1번 고정
   const rolling = ready && count > 1;
   const cur = list[index % count] ?? list[0];
+
+  // 파티 슬라이드 제목에 나이를 붙인다 — 회차 정보를 받기 전에는 [3545]만 뗀 제목 (app/lib/partyTitle.ts)
+  const curParty = cur.type === "party" ? parties.find(p => p.id === cur.partyId) : undefined;
+  const shown = cur.type === "party" && curParty ? { ...cur, title: partyDisplayTitle(curParty), alt: partyDisplayTitle(curParty) } : cur;
 
   const go = useCallback((i: number) => {
     setIndex(((i % count) + count) % count);
@@ -138,7 +144,7 @@ export default function HeroSlider() {
             transition={{ duration: 1.2, ease: "easeInOut" }}
           >
             <HeroSlide
-              slide={cur}
+              slide={shown}
               mode="responsive"
               active
               reducedMotion={reduced}

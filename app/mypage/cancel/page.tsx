@@ -1,5 +1,6 @@
 "use client";
 
+import { partyDisplayTitle } from "../../lib/partyTitle";
 import { Suspense, useEffect, useState, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -104,7 +105,7 @@ function CancelRequest() {
 
           <h1 className="text-2xl md:text-4xl font-black tracking-tight mb-2 md:mb-3">예약 취소 요청</h1>
           <p className="text-sm md:text-base text-gray-500 font-medium mb-7 md:mb-10">
-            취소할 예약을 선택해주세요. 파티 일정에 따라 환불 비율이 달라집니다.
+            취소할 예약을 선택해주세요. 파티 일정에 따라 환불 비율이 달라요.
           </p>
 
           {/* === 상단: 결제된 예약 카드 리스트 === */}
@@ -113,7 +114,7 @@ function CancelRequest() {
             {cancellable.length === 0 ? (
               <div className="bg-white rounded-2xl border border-gray-100 p-10 md:p-14 text-center">
                 <CheckCircle2 size={42} className="text-gray-200 mx-auto mb-4" />
-                <p className="text-gray-500 font-bold text-sm md:text-base">취소 가능한 예약이 없습니다.</p>
+                <p className="text-gray-500 font-bold text-sm md:text-base">취소할 수 있는 예약이 없어요.</p>
               </div>
             ) : (
               <div className="space-y-3 md:space-y-4">
@@ -142,7 +143,7 @@ function CancelRequest() {
 
                         <div className="flex-1 min-w-0">
                           <h3 className="font-black text-base md:text-xl mb-2 leading-snug break-keep">
-                            {party?.title ?? `파티 #${b.partyId}`}
+                            {party ? partyDisplayTitle(party) : `파티 #${b.partyId}`}
                             {/* 솔로파티 참가 구성 — 결제 당시 항목 이름 */}
                             {b.optionName && (
                               <span className="ml-2 align-middle inline-flex text-xs md:text-sm font-black text-brand-point-ink bg-brand-point/10 px-2 py-0.5 rounded-full whitespace-nowrap" data-testid="cancel-option">
@@ -221,7 +222,7 @@ function CancelRequest() {
               </button>
               {refund.rate === 0 && (
                 <p className="text-xs md:text-sm text-red-500 font-medium mt-3 text-center">
-                  파티 2일 전부터는 환불이 불가능합니다.
+                  파티 2일 전부터는 환불되지 않아요.
                 </p>
               )}
             </motion.section>
@@ -234,7 +235,7 @@ function CancelRequest() {
               <h2 className="text-base md:text-lg font-black">환불 안내</h2>
             </div>
             <p className="text-xs md:text-sm text-gray-500 font-medium mb-4 leading-relaxed">
-              환불 금액은 취소를 요청한 날부터 파티 시작일까지 남은 일수로 정해지며, 요청한 뒤에는 바뀌지 않습니다. 운영팀이 요청을 확인한 뒤 카드 결제는 결제하신 카드사로 취소해 드리고, 무통장 입금은 환불받으실 계좌로 송금해 드립니다.
+              환불 금액은 취소를 요청한 날부터 파티 시작일까지 남은 일수로 정해지고, 요청한 뒤에는 바뀌지 않아요. 운영팀이 요청을 확인한 뒤 카드 결제는 결제하신 카드사로 취소해 드리고, 무통장 입금은 환불받으실 계좌로 송금해 드려요.
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm md:text-base">
@@ -287,7 +288,7 @@ function CancelRequest() {
               {/* 핵심 정보 — 폰트 강조 */}
               <dl className="rounded-2xl bg-brand-lightgray/60 border border-gray-100 p-4 md:p-5 space-y-2.5 mb-4">
                 {[
-                  { l: "대상", v: selected.optionName ? `${selectedParty.title} · ${selected.optionName}` : selectedParty.title },
+                  { l: "대상", v: selected.optionName ? `${partyDisplayTitle(selectedParty)} · ${selected.optionName}` : partyDisplayTitle(selectedParty) },
                   { l: "파티 일정", v: tidyDateText(selectedParty.dateString) },
                   { l: "결제 금액", v: `₩${(selected.total ?? selectedParty.price).toLocaleString()}` },
                 ].map(r => (
@@ -306,10 +307,10 @@ function CancelRequest() {
 
               {/* 안내 문구 — 보조 폰트 */}
               <div className="text-xs md:text-sm text-gray-600 font-medium leading-relaxed break-keep space-y-2 mb-6">
-                <p>취소를 진행하시면 운영팀으로 환불 요청이 접수됩니다. 위 환불 예정 금액은 오늘 요청 기준으로 확정되며, 처리 날짜에 따라 줄어들지 않습니다.</p>
-                <p className="text-gray-500">※ 원활한 성비 조율 및 좌석 배치 재조율을 위해, 실시간 취소가 어려울 수 있는 점 양해 부탁드립니다.</p>
-                <p><span className="font-bold text-brand-black">카드 결제 :</span> 운영팀 확인 후 결제하신 카드사를 통해 취소 처리를 진행합니다. (카드사에 따라 영업일 기준 3~5일 소요)</p>
-                <p><span className="font-bold text-brand-black">무통장 입금 :</span> 운영팀에서 확인 후, 환불받으실 계좌번호로 직접 송금해 드립니다.</p>
+                <p>취소를 진행하시면 운영팀으로 환불 요청이 접수돼요. 위 환불 예정 금액은 오늘 요청 기준으로 확정되고, 처리 날짜에 따라 줄어들지 않아요.</p>
+                <p className="text-gray-500">※ 성비와 좌석을 다시 맞춰야 해서 바로 취소되지 않을 수 있어요.</p>
+                <p><span className="font-bold text-brand-black">카드 결제 :</span> 운영팀 확인 후 결제하신 카드사를 통해 취소 처리해요. (카드사에 따라 영업일 기준 3~5일 소요)</p>
+                <p><span className="font-bold text-brand-black">무통장 입금 :</span> 운영팀에서 확인 후, 환불받으실 계좌번호로 직접 송금해 드려요.</p>
               </div>
 
               <div className="flex gap-3">

@@ -83,12 +83,12 @@ if (!function_exists('notifyPendingSms')) {
 
             // 3) 메시지 — 템플릿 (줄바꿈/특수문자 그대로 유지)
             $msg =
-                "[어울림] 참가신청 완료\n" .
+                "[어울림] 참가 신청 완료\n" .
                 "{$name}님, 파티 신청이 정상적으로 접수되었습니다.\n" .
                 "{$title}\n" .
                 "{$pdate} {$ptime}\n" .
                 "{$loc}\n\n" .
-                "원활한 진행 및 균형 잡힌 성비 조율을 위해 검토 후, 참가확정 문자를 순차적으로 발송해 드릴 예정입니다. 조금만 기다려 주시면 검토 후 바로 안내해 드리겠습니다. 감사합니다.";
+                "원활한 진행 및 균형 잡힌 성비 조율을 위해 검토 후, 참가 확정 문자를 순차적으로 발송해 드릴 예정입니다. 조금만 기다려 주시면 검토 후 바로 안내해 드리겠습니다. 감사합니다.";
 
             // 4) 발신 설정
             $cfgPath = __DIR__ . '/auth/sms-config.php';
@@ -107,7 +107,7 @@ if (!function_exists('notifyPendingSms')) {
                 'msg_type'    => $msgType,
                 'testmode_yn' => 'N',
             ];
-            if ($msgType === 'LMS') $params['title'] = '[어울림] 참가신청 완료';
+            if ($msgType === 'LMS') $params['title'] = '[어울림] 참가 신청 완료';
 
             $ch = curl_init('https://apis.aligo.in/send/');
             curl_setopt_array($ch, [

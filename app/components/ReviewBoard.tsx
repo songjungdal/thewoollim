@@ -209,7 +209,7 @@ export default function ReviewBoard() {
             )}
           </div>
         ) : reviews.length === 0 ? (
-          <div className="text-center py-16 text-gray-500 text-sm md:text-base">등록된 후기가 없습니다.</div>
+          <div className="text-center py-16 text-gray-500 text-sm md:text-base">등록된 후기가 없어요.</div>
         ) : (
           <div className="space-y-2.5 md:space-y-3">
             {pageReviews.map(r => {
@@ -260,10 +260,10 @@ export default function ReviewBoard() {
         )}
 
         {/* 하단 바 — 모바일: 페이지네이션/버튼 세로로 쌓아 겹침 원천 차단
-             데스크톱: 3열 그리드(빈칸/페이지네이션/버튼)로 페이지네이션은 정중앙, 버튼은 우측 —
+             데스크톱: 3열 그리드(빈칸/페이지네이션/버튼, 가운데 칸은 내용 폭 — 좁으면 ">"가 아랫줄로 떨어진다)로 페이지네이션은 정중앙, 버튼은 우측 —
              그리드 칸 경계 덕분에 페이지 수가 많아져도 서로 다른 칸을 침범하지 않음 */}
         {(totalPages > 1 || (mounted && isLoggedIn)) && (
-          <div className="flex flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-center mt-6 md:mt-8">
+          <div className="flex flex-col items-center gap-3 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center mt-6 md:mt-8">
             {totalPages > 1 && (
               <div className="md:col-start-2 flex items-center flex-wrap justify-center gap-1.5 md:gap-2">
                 <button

@@ -17,6 +17,7 @@ import { templateFor, normalizeDetail, timelineTitleOf, DEFAULT_ABOUT_TITLE, DEF
 import { useAuth } from "../../context/AuthContext";
 import { useParties, PARTIES_NOT_LOADED } from "../../lib/useParties";
 import { checkEligibility, calculateAge, eligibilitySentence } from "../../lib/eligibility";
+import { partyDisplayTitle } from "../../lib/partyTitle";
 import { partyFees, partyKindText, partyPlaceText, partyTargetText, partyWhenText } from "../../lib/partySummary";
 import ParticipantsRoster, { type Participant, type GenderSeats, type RosterStatus } from "./ParticipantsRoster";
 import PartyCtaButtons, { type PartyCtaState } from "./PartyCtaButtons";
@@ -282,7 +283,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
         <Header />
         <main className="flex-1 flex items-center justify-center px-4">
           <div className="text-center">
-            <h1 className="text-3xl md:text-4xl font-bold mb-4">파티를 찾을 수 없습니다.</h1>
+            <h1 className="text-3xl md:text-4xl font-bold mb-4">파티를 찾을 수 없어요.</h1>
             <Link href="/#apply" className="text-brand-point-ink underline">목록으로 돌아가기</Link>
           </div>
         </main>
@@ -334,13 +335,15 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const isExpired = isCancelled || (recruit
     ? recruit.state === "ended"
     : !!detailItem.calendarDate && todayKST !== "" && todayKST > detailItem.calendarDate);
-  // 자동 마감 안내 — "온라인 신청은 파티 시작 30분 전(18:30)에 자동 마감됩니다." / 참가 구성 파티는 회차별 (명세 3장)
+  // 손님 화면 제목 — 저장된 제목 앞의 [3545]를 떼고 나이를 붙인다 (app/lib/partyTitle.ts)
+  const shownTitle = partyDisplayTitle(detailItem);
+  // 자동 마감 안내 — "온라인 신청은 파티 시작 30분 전(18:30)에 자동 마감돼요." / 참가 구성 파티는 회차별 (명세 3장)
   const autoCloseNotice = (() => {
-    if (partyHasOptions(detailItem)) return `온라인 신청은 각 회차 시작 ${RECRUIT_CLOSE_BEFORE_MIN}분 전에 자동 마감됩니다.`;
+    if (partyHasOptions(detailItem)) return `온라인 신청은 각 회차 시작 ${RECRUIT_CLOSE_BEFORE_MIN}분 전에 자동 마감돼요.`;
     const hasTime = /\d{1,2}:\d{2}/.test(detailItem.dateString || "");
-    if (!hasTime || !detailItem.calendarDate) return `온라인 신청은 파티 시작 ${RECRUIT_CLOSE_BEFORE_MIN}분 전에 자동 마감됩니다.`;
+    if (!hasTime || !detailItem.calendarDate) return `온라인 신청은 파티 시작 ${RECRUIT_CLOSE_BEFORE_MIN}분 전에 자동 마감돼요.`;
     const closeAt = new Date(partyEventDate(detailItem).getTime() - RECRUIT_CLOSE_BEFORE_MIN * 60_000);
-    return `온라인 신청은 파티 시작 ${RECRUIT_CLOSE_BEFORE_MIN}분 전(${kstHHMM(closeAt)})에 자동 마감됩니다.`;
+    return `온라인 신청은 파티 시작 ${RECRUIT_CLOSE_BEFORE_MIN}분 전(${kstHHMM(closeAt)})에 자동 마감돼요.`;
   })();
 
   // 자격 검증 (로그인한 회원에 한해 평가) — 참가 대상 문구는 정보 패널의 "대상"으로 흡수, 자격이 맞지 않을 때 사유만 아래에 보여 준다
@@ -350,17 +353,17 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const userAge = profile?.birthDate ? calculateAge(profile.birthDate) : null;
 
   const checkGenderAvailability = (): string | null => {
-    if (stock.allFull) return "모집이 마감되었습니다.";
+    if (stock.allFull) return "모집이 마감되었어요.";
     const g = profile?.gender;
-    if (g === "남성" && stock.maleFull)   return "남성 참가 인원이 마감되었습니다. 다른 파티를 확인해주세요.";
-    if (g === "여성" && stock.femaleFull) return "여성 참가 인원이 마감되었습니다. 다른 파티를 확인해주세요.";
+    if (g === "남성" && stock.maleFull)   return "남성 참가 인원이 마감되었어요. 다른 파티를 확인해주세요.";
+    if (g === "여성" && stock.femaleFull) return "여성 참가 인원이 마감되었어요. 다른 파티를 확인해주세요.";
     return null;
   };
 
   const checkBlockedReason = (): string | null => {
     const stockBlocked = checkGenderAvailability();
     if (stockBlocked) return stockBlocked;
-    if (!eligibility.ok) return eligibility.message ?? "참가 자격이 일치하지 않습니다.";
+    if (!eligibility.ok) return eligibility.message ?? "참가 자격이 일치하지 않아요.";
     return null;
   };
 
@@ -534,12 +537,12 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const amountCls = "text-[20px] font-black tracking-[-0.3px] tabular-nums";
   const discountAmtCls = "whitespace-nowrap text-[20px] font-black leading-none tracking-[-0.3px] tabular-nums text-discount";
 
-  // 모집 상태 — 취소·종료·마감이 먼저, 모집 중이면 마감임박·한쪽 성별 마감도 함께. 인원 숫자는 여기에 적지 않는다 (PR 8)
+  // 모집 상태 — 취소·종료·마감이 먼저, 모집 중이면 마감 임박·한쪽 성별 마감도 함께. 인원 숫자는 여기에 적지 않는다 (PR 8)
   const statusBadges: { label: string; cls: string }[] = isCancelled ? [{ label: "취소됨", cls: "bg-gray-900 text-white" }]
     : isExpired ? [{ label: "모집종료", cls: "bg-gray-200 text-gray-700" }]
     : stock.allFull ? [{ label: "마감", cls: "bg-gray-900 text-white" }]
     : [
-        stock.nearlyFull ? { label: "마감임박", cls: "bg-danger text-white" } : { label: "모집 중", cls: "bg-brand-point text-black" },
+        stock.nearlyFull ? { label: "마감 임박", cls: "bg-danger text-white" } : { label: "모집 중", cls: "bg-brand-point text-black" },
         ...(stock.maleFull ? [{ label: "남성 마감", cls: "bg-gray-200 text-gray-700" }] : []),
         ...(stock.femaleFull ? [{ label: "여성 마감", cls: "bg-gray-200 text-gray-700" }] : []),
       ];
@@ -745,9 +748,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
             ))}
             {targetVariant === "divorced" && accordionItem("target", <span className="uppercase">Open Matching</span>, (
               <p className={`${BODY_TEXT} text-gray-600 break-keep`} data-testid="open-matching-notice">
-                해당 파티는 새로운 시작을 꿈꾸는 <strong className="font-black text-brand-black">&apos;돌싱&apos;</strong> 회원님까지 참여하실 수 있는{" "}
-                <strong className="font-black text-brand-point-ink">열린 {typeLabel}</strong>입니다.
-                물론 <strong className="font-black text-brand-black">&apos;싱글&apos;</strong> 회원님도 제한 없이 자유롭게 신청 및 참여가 가능하오니,
+                해당 파티는 새로운 시작을 꿈꾸는 <strong className="font-black text-brand-black">&apos;돌싱&apos;</strong> 회원님까지 참가하실 수 있는{" "}
+                <strong className="font-black text-brand-point-ink">열린 {typeLabel}</strong>예요.
+                물론 <strong className="font-black text-brand-black">&apos;싱글&apos;</strong> 회원님도 제한 없이 자유롭게 신청하고 참가할 수 있으니,
                 넓은 마음으로 소중한 인연을 만나보세요.
               </p>
             ))}
@@ -799,10 +802,10 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                 <img src={VENUE_IMAGE} alt="어울림 로테이션 소개팅 현장 사진" width={1200} height={675} onLoad={jumpToPendingHash} className="block aspect-[5/2] w-full object-cover object-[50%_75%] md:aspect-video md:object-center" data-testid="party-venue-image" />
               ) : detailItem.heroImageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={detailItem.heroImageUrl} alt={detailItem.title} onLoad={jumpToPendingHash} className="block aspect-video w-full object-cover" data-testid="party-hero-image" />
+                <img src={detailItem.heroImageUrl} alt={shownTitle} onLoad={jumpToPendingHash} className="block aspect-video w-full object-cover" data-testid="party-hero-image" />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={detailItem.imageUrl || DEFAULT_IMAGE} alt={detailItem.title} onLoad={jumpToPendingHash} className="block h-auto w-full max-w-full" data-testid="party-main-image" />
+                <img src={detailItem.imageUrl || DEFAULT_IMAGE} alt={shownTitle} onLoad={jumpToPendingHash} className="block h-auto w-full max-w-full" data-testid="party-main-image" />
               )}
             </div>
             </div>
@@ -930,7 +933,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                   {isCancelled && (
                     <p role="status" className="mt-3 flex items-center gap-2 rounded-xl border border-gray-300 bg-gray-100 px-4 py-3 text-[13px] font-bold text-gray-800 break-keep" data-testid="party-cancelled-notice">
                       <Ban className="size-4 flex-shrink-0" aria-hidden />
-                      주최측 사정으로 취소된 파티입니다.
+                      주최 측 사정으로 취소된 파티예요.
                     </p>
                   )}
                   {/* 자동 마감 안내 — 신청을 받을 수 있는 파티에만 (명세 3장) */}
@@ -962,11 +965,11 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
             {/* ── 설명과 본문 — PC 왼쪽 단 ── */}
             <div className="min-w-0 lg:col-start-1 lg:row-start-2">
             {/* 파티 이름 + 관리자가 등록한 소개(description), 없으면 기본 카피 */}
-            <h2 className="mt-7 text-[20px] font-black leading-snug tracking-tight break-keep md:mt-8 md:text-[24px]">{detailItem.title}</h2>
+            <h2 className="mt-7 text-[20px] font-black leading-snug tracking-tight break-keep md:mt-8 md:text-[24px]">{shownTitle}</h2>
             <p className="mt-1.5 text-[14px] leading-relaxed text-gray-600 whitespace-pre-line break-keep md:text-[15px]" data-testid="party-description">
               {detailItem.description?.trim()
                 ? detailItem.description
-                : "단순한 만남을 넘어 감성을 향유하는 시간.\n어울림이 큐레이션한 프리미엄 네트워킹에 초대합니다."}
+                : "단순한 만남을 넘어 감성을 향유하는 시간.\n어울림이 큐레이션한 프리미엄 네트워킹에 초대해요."}
             </p>
 
             {/* 신청 전 꼭 확인해주세요 — 한 줄 요약 + 펼치기 (기본 접힘, 펼치면 저장 문구 전문). 본문이 비면 숨김 */}
@@ -984,7 +987,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                     <strong className="font-black text-brand-point-ink">사전 승인제 운영</strong>
                     {" · "}
                     {/* 솔로파티는 프로필 카드를 받지 않으므로 "운영진 확인" (2026-10-21 사용자 결정) */}
-                    결제 후 {partyType === "solo" ? "운영진" : "프로필"} 확인을 거쳐 참가확정
+                    결제 후 {partyType === "solo" ? "운영진" : "프로필"} 확인을 거쳐 참가 확정
                     {" · "}
                     <strong className="font-black text-brand-black">거절 시 전액 환불</strong>
                   </span>
@@ -1065,7 +1068,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
       <Footer />
 
       {/* 하단 고정 바 — 모바일·태블릿의 참가하기·장바구니 (PC 는 신청 상자 안의 버튼) */}
-      <PartyBottomBar title={detailItem.title} when={whenText} place={placeText}>
+      <PartyBottomBar title={shownTitle} when={whenText} place={placeText}>
         <PartyCtaButtons state={ctaState} onCheckout={handleCheckout} onAddToCart={handleAddToCart} />
       </PartyBottomBar>
 
@@ -1073,7 +1076,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
         inCart={!!cartLine} closingSoon={!!now && !!cartLine && recruitClosingSoon(detailItem, cartLine.optionId, now)} onClose={() => setPhotoGate(null)} />
 
       <LoginGateModal open={loginGateOpen && !isLoggedIn} from={`/party/${id}/`}
-        title={[detailItem.title, selectedOption?.name].filter(Boolean).join(" · ")} condition={eligibilitySentence(detailItem)} when={whenText} place={placeText} fees={gateFees}
+        title={[shownTitle, selectedOption?.name].filter(Boolean).join(" · ")} condition={eligibilitySentence(detailItem)} when={whenText} place={placeText} fees={gateFees}
         calendarDate={detailItem.calendarDate} now={now} onClose={closeLoginGate} />
 
       {/* Cart confirmation modal */}
@@ -1110,10 +1113,10 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
                 </div>
 
                 <h3 className="text-xl md:text-2xl font-black mb-2 tracking-tight">
-                  장바구니에 담겼습니다
+                  장바구니에 담겼어요
                 </h3>
                 <p className="text-sm md:text-base text-gray-500 font-medium mb-7 md:mb-8 leading-relaxed">
-                  {detailItem.title}
+                  {shownTitle}
                 </p>
 
                 <div className="flex flex-col w-full gap-2.5">

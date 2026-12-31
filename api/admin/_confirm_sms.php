@@ -78,7 +78,7 @@ if (!function_exists('notifyConfirmSms')) {
 
             // 3) 메시지 — 템플릿 (줄바꿈/특수문자 그대로 유지)
             $msg =
-                "[어울림] 참가확정 안내\n" .
+                "[어울림] 참가 확정 안내\n" .
                 "{$name}님, [어울림] 파티 참가가 최종 확정되었습니다.\n" .
                 "{$title}\n" .
                 "{$pdate} {$ptime}\n" .
@@ -103,7 +103,7 @@ if (!function_exists('notifyConfirmSms')) {
                 'msg_type'    => $msgType,
                 'testmode_yn' => 'N',
             ];
-            if ($msgType === 'LMS') $params['title'] = '[어울림] 참가확정 안내';
+            if ($msgType === 'LMS') $params['title'] = '[어울림] 참가 확정 안내';
 
             $ch = curl_init('https://apis.aligo.in/send/');
             curl_setopt_array($ch, [

@@ -1,5 +1,6 @@
 "use client";
 
+import { partyDisplayTitle } from "../lib/partyTitle";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -233,6 +234,7 @@ function CheckoutContent() {
   const vbankTypes = [...new Set(parties.map(partyTypeOf))];
   const vbankNextTexts = vbankTypes.map(t => (vbankTypes.length > 1 ? `${PARTY_TYPE_LABELS[t]}: ` : "") + vbankNextText(parties.find(p => partyTypeOf(p) === t)));
 
+  // 토스 결제창·상점관리자에 남는 주문 이름 — 저장된 제목 그대로 (docs/specs/apply-flow-copy-cleanup.md C-3)
   const orderName = totalQty === 1
     ? parties[0].title
     : `${parties[0].title} 외 ${totalQty - 1}건`;
@@ -242,8 +244,8 @@ function CheckoutContent() {
     if (paying)           { console.warn("[checkout] paying=true 이미 진행 중 — 중단"); return; }
     if (!userEmail)       { console.warn("[checkout] userEmail 없음 — 중단"); alert("로그인이 필요합니다."); router.push("/login"); return; }
     if (!profile?.gender) { console.warn("[checkout] 프로필 성별 미설정 — 중단"); alert("프로필 카드에서 성별을 먼저 등록해주세요."); router.push("/profile-setup/"); return; }
-    if (closedParties.length > 0) { alert(`모집이 마감된 파티가 있습니다: ${closedParties.map(p => p.title).join(", ")}\n마감된 파티를 장바구니에서 빼주세요.`); return; }
-    if (missingOptionParties.length > 0) { alert(`참가 항목을 선택해주세요.\n파티 상세에서 항목을 다시 골라 장바구니에 담아주세요.\n\n· ${missingOptionParties.map(p => p.title).join(", ")}`); return; }
+    if (closedParties.length > 0) { alert(`모집이 마감된 파티가 있습니다: ${closedParties.map(partyDisplayTitle).join(", ")}\n마감된 파티를 장바구니에서 빼주세요.`); return; }
+    if (missingOptionParties.length > 0) { alert(`참가 항목을 선택해주세요.\n파티 상세에서 항목을 다시 골라 장바구니에 담아주세요.\n\n· ${missingOptionParties.map(partyDisplayTitle).join(", ")}`); return; }
     if (totalAmount <= 0) { console.error("[checkout] totalAmount=0 — 결제 금액 비정상", { partyIds, totalAmount }); alert("결제 금액이 비정상입니다. 장바구니를 다시 확인해주세요."); return; }
 
     // 중복 신청 차단 — 결제완료/확정 상태의 booking 이 cart 의 partyId 와 겹치면 안 됨
@@ -252,7 +254,7 @@ function CheckoutContent() {
     );
     if (duplicateBookings.length > 0) {
       const dupTitles = Array.from(new Set(
-        duplicateBookings.map(b => parties.find(p => p.id === b.partyId)?.title || `파티 #${b.partyId}`)
+        duplicateBookings.map(b => { const p = parties.find(x => x.id === b.partyId); return p ? partyDisplayTitle(p) : `파티 #${b.partyId}`; })
       )).join(", ");
       console.warn("[checkout] 중복 신청 차단:", duplicateBookings);
       alert(`이미 신청이 완료된 파티입니다.\n마이페이지에서 예약 현황을 확인해주세요.\n\n· ${dupTitles}`);
@@ -425,7 +427,7 @@ function CheckoutContent() {
                             {lineClosed(party).cancelled ? "취소된 파티" : "모집 마감"}
                           </span>
                         )}
-                        {party.title}
+                        {partyDisplayTitle(party)}
                         {/* 솔로파티 참가 구성 — 고른 항목 이름 */}
                         {optionIds[party.id] && (
                           <span className="ml-1.5 align-middle inline-flex text-xs font-black text-brand-point-ink bg-brand-point/10 px-2 py-0.5 rounded-full whitespace-nowrap" data-testid="option-name">
@@ -496,7 +498,7 @@ function CheckoutContent() {
               <div className="mt-4 md:mt-5 flex items-start gap-2 text-xs md:text-sm bg-brand-lightgray border border-gray-100 rounded-lg p-3 text-gray-500 font-medium leading-relaxed">
                 <Tag size={13} className="text-brand-point-ink flex-shrink-0 mt-0.5" />
                 <span>
-                  쿠폰은 <Link href="/mypage" className="py-3 text-brand-point-ink underline font-bold">마이페이지 장바구니</Link>에서 파티별로 적용할 수 있습니다.
+                  쿠폰은 <Link href="/mypage" className="py-3 text-brand-point-ink underline font-bold">마이페이지 장바구니</Link>에서 파티별로 적용할 수 있어요.
                 </span>
               </div>
             )}
@@ -578,8 +580,8 @@ function CheckoutContent() {
                 </div>
               </div>
               <p className="text-[13px] md:text-sm text-gray-500 font-medium leading-relaxed mt-3 break-keep">
-                &apos;입금 신청하기&apos;를 누르면 참가 신청이 접수되며, 위 계좌로 입금해 주시면 운영팀 확인 후 확정됩니다.
-                신청 후 2시간 이내 미입금 시 자동 취소될 수 있습니다.
+                &apos;입금 신청하기&apos;를 누르면 참가 신청이 접수되고, 위 계좌로 입금해 주시면 운영팀 확인 후 확정돼요.
+                신청 후 2시간 이내 미입금 시 자동 취소될 수 있어요.
               </p>
             </div>
           )}
@@ -606,10 +608,10 @@ function CheckoutContent() {
             const recruitValid  = closedParties.length === 0;          // 모집 마감·취소된 파티가 있으면 결제 불가
             const canPay        = amountValid && partyIdsValid && optionsValid && recruitValid && !paying;
             const reason        =
-              !recruitValid  ? `모집이 마감된 파티가 있습니다 (${closedParties.map(p => p.title).join(", ")}). 마감된 파티를 장바구니에서 빼주세요.` :
-              !optionsValid  ? `참가 항목을 선택해주세요 (${missingOptionParties.map(p => p.title).join(", ")}). 파티 상세에서 항목을 골라 다시 담아주세요.` :
-              !amountValid   ? "결제 금액이 비정상입니다." :
-              !partyIdsValid ? "주문 항목이 비어있습니다." :
+              !recruitValid  ? `모집이 마감된 파티가 있어요 (${closedParties.map(partyDisplayTitle).join(", ")}). 마감된 파티를 장바구니에서 빼주세요.` :
+              !optionsValid  ? `참가 항목을 선택해주세요 (${missingOptionParties.map(partyDisplayTitle).join(", ")}). 파티 상세에서 항목을 골라 다시 담아주세요.` :
+              !amountValid   ? "결제 금액이 올바르지 않아요." :
+              !partyIdsValid ? "주문 항목이 비어 있어요." :
               "";
             const label = payMethod === "vbank"
               ? <>₩{totalAmount.toLocaleString()} 입금 신청하기</>
@@ -636,7 +638,7 @@ function CheckoutContent() {
           })()}
 
           <p className="text-center text-xs text-gray-500 font-medium mt-4 flex items-center justify-center gap-1.5">
-            <ShieldCheck size={13} /> SSL 암호화 방식으로 안전하게 처리됩니다.
+            <ShieldCheck size={13} /> SSL 암호화 방식으로 안전하게 처리해요.
           </p>
 
         </div>
@@ -667,10 +669,10 @@ function CheckoutContent() {
             >
               <div className="flex items-center gap-2 mb-4">
                 <Check size={22} className="text-brand-point-ink" />
-                <h3 className="font-black text-lg md:text-xl text-brand-black">참가 신청이 접수되었습니다</h3>
+                <h3 className="font-black text-lg md:text-xl text-brand-black">참가 신청이 접수되었어요</h3>
               </div>
               <p className="text-sm md:text-base text-gray-700 font-medium leading-relaxed break-keep mb-4">
-                파티 참가 신청이 정상적으로 접수되었습니다. 아래 계좌로 입금해 주세요.
+                아래 계좌로 입금해 주세요.
               </p>
               <div className="rounded-2xl border-2 border-[#F6B26B] bg-[#F6B26B]/10 p-4 md:p-5 space-y-1.5 mb-4">
                 <div className="flex justify-between gap-3 text-sm md:text-base font-bold text-brand-black">
@@ -679,13 +681,13 @@ function CheckoutContent() {
                 </div>
                 <div className="flex justify-between gap-3 text-sm md:text-base font-bold text-brand-black">
                   <span className="text-gray-500 font-medium">입금 금액</span>
-                  <span className="text-danger tabular-nums">{vbankModal.amount.toLocaleString()}원</span>
+                  <span className="text-danger tabular-nums">₩{vbankModal.amount.toLocaleString()}</span>
                 </div>
               </div>
               <ul className="text-xs md:text-sm text-gray-600 font-medium leading-relaxed break-keep space-y-2 mb-6 list-disc pl-4">
-                <li>마감 임박인 파티의 경우, 입금 순으로 선착순 마감될 수 있는 점 양해 부탁드립니다.</li>
+                <li>마감 임박인 파티는 입금한 순서대로 마감될 수 있어요.</li>
                 {vbankNextTexts.map(t => <li key={t}>{t}</li>)}
-                <li>원활한 파티 진행(성비 조율 및 좌석 확정)을 위해 신청 후 2시간 이내 미입금 시 신청이 자동 취소될 수 있습니다.</li>
+                <li>원활한 파티 진행(성비 조율 및 좌석 확정)을 위해 신청 후 2시간 이내 미입금 시 신청이 자동 취소될 수 있어요.</li>
               </ul>
               <button
                 type="button"

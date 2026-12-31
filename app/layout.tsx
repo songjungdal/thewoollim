@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://thewoollim.com"),
-  title: "세상을 울리는 새로운 연결, 어울림",
+  title: "어울림 | 분당 로테이션 소개팅",
   description: "과도한 소통 속에 잃어버린 진짜 관계. 어울림에서 감성적이고 깊이 있는 네트워킹을 경험하세요.",
   // 정식 오픈 — 검색 색인 허용 (index/follow). robots.txt 와 일관.
   robots: { index: true, follow: true },
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: "어울림 | 세상을 울리는 새로운 연결",
+    title: "어울림 | 분당 로테이션 소개팅",
     description: "진정성 있는 오프라인 매칭과 네트워킹의 시작. 어울림에서 감성적이고 깊이 있는 만남을 경험하세요.",
     // og:url·canonical 은 페이지마다 따로 넣는다 (app/lib/seo.ts pageMetadata). 여기 두면 모든 페이지가 메인 주소로 표시됨
     siteName: "어울림",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "어울림 | 세상을 울리는 새로운 연결",
+    title: "어울림 | 분당 로테이션 소개팅",
     description: "진정성 있는 오프라인 매칭과 네트워킹의 시작.",
     images: ["/images/og-main-v2.jpg"],
   },

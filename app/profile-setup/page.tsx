@@ -145,7 +145,7 @@ function ProfileSetupContent() {
     const req: Array<keyof Profile> = ["name","gender","phone","job","mbti","birthDate","interests","idealType"];
     req.forEach(f => {
       const v = form[f];
-      if (!v || !v.trim()) e[f] = "필수 입력 항목입니다.";
+      if (!v || !v.trim()) e[f] = "필수 입력 항목이에요.";
     });
     // Location: sido required; if sido has subdivisions, sigungu also required
     if (!sido) {
@@ -212,7 +212,7 @@ function ProfileSetupContent() {
             <div className="w-16 h-16 bg-brand-point rounded-full flex items-center justify-center mx-auto mb-4 shadow-xl">
               <CheckCircle2 size={32} className="text-black" />
             </div>
-            <h1 className="text-3xl md:text-4xl font-black text-white mb-2 tracking-tight">환영합니다!</h1>
+            <h1 className="text-3xl md:text-4xl font-black text-white mb-2 tracking-tight">환영해요!</h1>
             <p className="text-gray-400 font-medium text-sm md:text-base leading-relaxed">
               어울림의 새 멤버가 되셨군요.<br />최적의 매칭을 위해 프로필을 완성해주세요.
             </p>
@@ -243,7 +243,7 @@ function ProfileSetupContent() {
                   <Lock size={15} className="text-brand-point-ink flex-shrink-0 mt-0.5" />
                   <p className="text-[13px] md:text-xs text-gray-600 leading-relaxed">
                     <span className="font-bold text-brand-point-ink">본인인증 정보</span>(이름·성별·연락처·생년월일·혼인여부)는
-                    최초 저장 후 보안상 수정이 제한됩니다. 변경이 필요하면 고객센터로 문의해주세요.
+                    최초 저장 후 보안상 수정이 제한돼요. 변경이 필요하면 고객센터로 문의해주세요.
                   </p>
                 </div>
               )}
@@ -389,7 +389,7 @@ function ProfileSetupContent() {
                 </div>
                 {!isLocked("maritalStatus") && (
                   <p className="text-[13px] md:text-xs text-gray-500 mt-1.5 ml-1 leading-relaxed">
-                    혼인여부는 최초 1회만 선택 가능하며, 저장 후에는 변경이 제한됩니다.
+                    혼인여부는 최초 1회만 선택 가능하며, 저장 후에는 변경이 제한돼요.
                   </p>
                 )}
               </div>
@@ -518,7 +518,7 @@ function ProfileSetupContent() {
                       })}
                     </div>
                     <p className="text-[13px] md:text-xs text-gray-500 mt-1.5 ml-1 leading-relaxed">
-                      마음에 드는 키워드를 1~{MAX_INTERESTS}개 선택해주세요. 매칭 추천에 활용됩니다.
+                      마음에 드는 키워드를 1~{MAX_INTERESTS}개 선택해주세요. 매칭 추천에 활용돼요.
                     </p>
                     {errors.interests && (
                       <p className="text-xs text-red-500 mt-1 ml-1">{errors.interests}</p>

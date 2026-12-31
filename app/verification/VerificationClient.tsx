@@ -1,5 +1,6 @@
 "use client";
 
+import { partyDisplayTitle } from "../lib/partyTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -279,7 +280,7 @@ export default function VerificationClient() {
     const p = withLiveCounts(found, partyCounts[found.id]);
     if (recruitClosedForLine(p, c.optionId, now).closed) return [];
     const option = partyHasOptions(p) ? partyOptionById(p, c.optionId)?.name : undefined;
-    return [{ id: p.id, title: p.title, when: partyShortDate(p), option, soon: recruitClosingSoon(p, c.optionId, now) }];
+    return [{ id: p.id, title: partyDisplayTitle(p), when: partyShortDate(p), option, soon: recruitClosingSoon(p, c.optionId, now) }];
   }) : [];
   const canGoBack = !!from && (!!photo?.approved || !!state?.testUser || !state?.photoRequired);
 
@@ -293,15 +294,15 @@ export default function VerificationClient() {
           </Link>
           <h1 className="mt-1 text-2xl font-black tracking-tight lg:text-3xl">사진 심사 · 직업 인증</h1>
           <p className="mt-1.5 text-sm text-gray-600 break-keep lg:text-base">
-            어울림은 사진 심사를 통과한 분들만 참여하는 검증된 파티입니다. 한 번만 등록하면 모든 파티를 신청할 수 있어요.
+            어울림은 사진 심사를 통과한 분들만 참가하는 검증된 파티예요. 한 번만 등록하면 모든 파티를 신청할 수 있어요.
           </p>
 
           {loadError && (
-            <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">인증 상태를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.</p>
+            <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">인증 상태를 불러오지 못했어요. 잠시 후 다시 시도해주세요.</p>
           )}
           {state && !ready && (
             <p className="mt-4 rounded-xl bg-gray-100 px-4 py-3 text-sm font-bold text-gray-700 break-keep" role="status" data-testid="verification-not-ready">
-              지금은 사진 등록을 준비하고 있습니다. 잠시 후 다시 이용해주세요.
+              지금은 사진 등록을 준비하고 있어요. 잠시 후 다시 이용해주세요.
             </p>
           )}
           {canGoBack && (
@@ -326,7 +327,7 @@ export default function VerificationClient() {
                   </StatusChip>
                 )}
               </div>
-              <p className="mt-1 text-sm text-gray-500 break-keep">운영진만 확인하며, 다른 참가자에게는 공개되지 않습니다.</p>
+              <p className="mt-1 text-sm text-gray-500 break-keep">운영진만 확인하며, 다른 참가자에게는 공개되지 않아요.</p>
 
               {photo?.status === "rejected" && photo.rejectReason && (
                 <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700 break-keep" data-testid="photo-reject-reason">
@@ -386,7 +387,7 @@ export default function VerificationClient() {
               {showPhotoForm && (
                 <div className="mt-4">
                   {photoReplace && photo?.approved && (
-                    <p className="mb-3 text-xs text-gray-500 break-keep">새 사진은 다시 심사합니다. 심사 중에도 지금 승인된 사진으로 신청할 수 있고, 새 사진이 반려되면 지금 사진을 계속 씁니다.</p>
+                    <p className="mb-3 text-xs text-gray-500 break-keep">새 사진은 다시 심사해요. 심사 중에도 지금 승인된 사진으로 신청할 수 있고, 새 사진이 반려되면 지금 사진을 계속 써요.</p>
                   )}
                   <div className="grid grid-cols-2 gap-3 lg:gap-4">
                     <PhotoSlot n={1} title="얼굴 정면 사진" desc="본인 혼자, 얼굴 전체가 선명하게 보이는 사진" picked={p1} disabled={!ready || photoBusy} onPick={f => onPickPhoto(1, f)} />
@@ -396,7 +397,7 @@ export default function VerificationClient() {
                     <li>· 선글라스·마스크·모자로 얼굴을 가리지 않은 사진</li>
                     <li>· 단체 사진, 과도한 보정·필터 사진은 반려될 수 있어요</li>
                     <li>· 최근 1년 이내 사진을 권장해요</li>
-                    <li>· 파티 당일 신분증 확인 때 등록하신 사진과 대조합니다</li>
+                    <li>· 파티 당일 신분증 확인 때 등록하신 사진과 대조해요</li>
                   </ul>
                   <p className="mt-3 text-[13px] leading-relaxed text-gray-600 break-keep" data-testid="photo-time">{REVIEW_TIME_NOTICE}</p>
                   <div className="mt-4">
@@ -430,7 +431,7 @@ export default function VerificationClient() {
                   </StatusChip>
                 )}
               </div>
-              <p className="mt-1 text-sm text-gray-500 break-keep">인증하면 파티 참여자 명단에 &apos;직업 인증&apos; 배지가 표시돼요. 제출 서류는 확인 후 바로 삭제합니다.</p>
+              <p className="mt-1 text-sm text-gray-500 break-keep">인증하면 파티 참가자 명단에 &apos;직업 인증&apos; 배지가 표시돼요. 제출 서류는 확인 후 바로 삭제해요.</p>
 
               {job?.status === "approved" && job.label && (
                 <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 break-keep">
@@ -504,7 +505,7 @@ export default function VerificationClient() {
                           className="min-h-11 w-full rounded-xl border border-gray-200 px-3 text-base outline-none focus:border-brand-point focus:ring-2 focus:ring-brand-point"
                           data-testid="open-date" />
                       </label>
-                      <p className="text-xs text-gray-500 break-keep sm:col-span-2">본인인증 이름이 대표자 이름과 같은지 국세청 정보로 함께 확인합니다.</p>
+                      <p className="text-xs text-gray-500 break-keep sm:col-span-2">본인인증 이름이 대표자 이름과 같은지 국세청 정보로 함께 확인해요.</p>
                     </div>
                   )}
 
@@ -512,7 +513,7 @@ export default function VerificationClient() {
                     <div>
                       <p className="flex items-start gap-1.5 rounded-xl bg-red-50 px-3.5 py-3 text-sm font-black text-red-600 break-keep" data-testid="rrn-warning">
                         <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" aria-hidden />
-                        주민등록번호 뒷자리는 반드시 가리고 올려주세요. 가려지지 않은 서류는 반려 후 즉시 삭제됩니다.
+                        주민등록번호 뒷자리는 반드시 가리고 올려주세요. 가려지지 않은 서류는 반려 후 즉시 삭제돼요.
                       </p>
                       <button type="button" onClick={() => docInputRef.current?.click()} disabled={!ready || jobBusy}
                         className="mt-3 flex min-h-[120px] w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 transition-colors hover:border-brand-point disabled:opacity-60"

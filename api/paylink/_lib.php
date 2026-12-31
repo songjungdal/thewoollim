@@ -171,7 +171,7 @@ function paylinkRemaining(array $l): int {
  */
 function paylinkRefundPolicy(): array {
     $today = mktime(0, 0, 0, (int)date('n'), (int)date('j'), (int)date('Y'));
-    $tiers = [[5, '이용일 5일 전 이상'], [4, '이용일 4일 전'], [3, '이용일 3일 전'], [2, '이용일 2일 전 ~ 당일']];
+    $tiers = [[5, '이용일 5일 전까지'], [4, '이용일 4일 전'], [3, '이용일 3일 전'], [2, '이용일 2일 전 ~ 당일']];
     $out = [];
     foreach ($tiers as [$days, $when]) {
         $q = refundQuote(100, date('Y-m-d', mktime(0, 0, 0, (int)date('n', $today), (int)date('j', $today) + $days, (int)date('Y', $today))), $today);

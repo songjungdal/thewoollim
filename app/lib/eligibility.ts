@@ -41,7 +41,7 @@ export function checkEligibility(
   party: Pick<Party, "minAge" | "maxAge" | "allowedMaritalStatus">,
   user: { birthDate?: string; maritalStatus?: string } | null,
 ): EligibilityResult {
-  if (!user) return { ok: false, reason: "missingProfile", message: "프로필 정보가 필요합니다." };
+  if (!user) return { ok: false, reason: "missingProfile", message: "프로필 정보가 필요해요." };
 
   const ageRequired   = party.minAge != null || party.maxAge != null;
   const singlesOnly   = party.allowedMaritalStatus === "싱글";
@@ -49,24 +49,24 @@ export function checkEligibility(
   // 연령 검증
   if (ageRequired) {
     if (!user.birthDate) {
-      return { ok: false, reason: "missingProfile", message: "생년월일이 입력되지 않았습니다." };
+      return { ok: false, reason: "missingProfile", message: "생년월일이 입력되지 않았어요." };
     }
     const age = calculateAge(user.birthDate);
     if (party.minAge != null && age < party.minAge) {
-      return { ok: false, reason: "ageOutOfRange", message: "본 파티의 참가 연령대가 아닙니다." };
+      return { ok: false, reason: "ageOutOfRange", message: "이 파티의 참가 연령대가 아니에요." };
     }
     if (party.maxAge != null && age > party.maxAge) {
-      return { ok: false, reason: "ageOutOfRange", message: "본 파티의 참가 연령대가 아닙니다." };
+      return { ok: false, reason: "ageOutOfRange", message: "이 파티의 참가 연령대가 아니에요." };
     }
   }
 
   // 혼인여부 검증 — 오직 '싱글 전용' 파티에서만 돌싱 회원을 차단
   if (singlesOnly) {
     if (!user.maritalStatus) {
-      return { ok: false, reason: "missingProfile", message: "혼인여부가 입력되지 않았습니다." };
+      return { ok: false, reason: "missingProfile", message: "혼인여부가 입력되지 않았어요." };
     }
     if (user.maritalStatus !== "싱글") {
-      return { ok: false, reason: "maritalMismatch", message: "본 파티는 '싱글' 회원 전용입니다." };
+      return { ok: false, reason: "maritalMismatch", message: "이 파티는 '싱글' 회원 전용이에요." };
     }
   }
 
