@@ -62,7 +62,7 @@ export const PARTY_GUIDES: Record<PartyType, PartyGuide> = {
       },
       {
         title: "프로필 카드 작성",
-        desc: "프로필 카드 작성을 완료해야 참가 확정을 받을 수 있어요.",
+        desc: "결제한 뒤 홈페이지에서 작성해요. 작성해야 참가 확정을 받을 수 있어요.",
         note: "마이페이지의 내 예약 현황에서 참가 확정 여부를 확인할 수 있어요.",
       },
       {

@@ -13,6 +13,7 @@
  * 노출 조건:
  *  - status = 'active'
  *  - role  != 'admin'
+ *  - 테스트 회원(isTestUser) 제외 — 이 목록에서만 뺀다. 로그인·신청·관리자 기능은 그대로
  *  - 핵심 5종 + 보조 5종(job, mbti, interests) 모두 채워짐
  */
 
@@ -23,10 +24,14 @@ jsonHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') jsonFail('method not allowed', 405);
 
+const PARTICIPANTS_MAX = 50;
+
 try {
     $pdo = getDB();
+    // 테스트 회원을 뺀 뒤에도 50명이 채워지도록 테스트 회원 수만큼 더 읽는다
+    $limit = PARTICIPANTS_MAX + count(testUserEmails());
     $stmt = $pdo->query("
-        SELECT id, gender, job, mbti, interests,
+        SELECT id, email, gender, job, mbti, interests,
                DATE_FORMAT(birth_date, '%Y-%m-%d') AS birth_date
         FROM users
         WHERE status = 'active'
@@ -38,7 +43,7 @@ try {
           AND job  IS NOT NULL    AND job  != ''
           AND mbti IS NOT NULL    AND mbti != ''
         ORDER BY COALESCE(updated_at, created_at) DESC, id DESC
-        LIMIT 50
+        LIMIT {$limit}
     ");
     $rows = $stmt->fetchAll();
 } catch (Throwable $e) {
@@ -49,6 +54,8 @@ try {
 
 $out = [];
 foreach ($rows as $r) {
+    if (isTestUser((string)$r['email'])) continue;
+    if (count($out) >= PARTICIPANTS_MAX) break;
     $keywords = [(string)$r['mbti']];
     $interests = trim((string)$r['interests']);
     if ($interests !== '') {
