@@ -13,6 +13,8 @@ import { useAuth, calcCouponDiscount, type BookingStatus, type Booking } from ".
 import MembershipSection from "./MembershipSection";
 import VerificationSection from "./VerificationSection";
 import { useParties, PARTIES_NOT_LOADED } from "../lib/useParties";
+import { canRequestCancel, tidyDateText, vbankNextText } from "../lib/bookingView";
+import { kstYmd } from "../lib/datetime";
 import { useMinuteNow } from "../lib/useMinuteNow";
 import { fetchVerificationState, photoGateCode, withRedirect, type VerificationState } from "../lib/verification";
 import { partyStockStatus, recruitClosedForLine, withLiveCounts, linePriceFor, basePriceForGender, partyHasDiscount, partyHasOptions, partyOptionById, dateOnly, partyVisibility, VBANK_INFO, COUPON_DISABLED_MESSAGE, type Party } from "../lib/data";
@@ -22,7 +24,7 @@ const STATUS_DISPLAY: Record<BookingStatus, { label: string; tone: string; strip
   // 입금 확인 중: 무통장 입금 접수 — 운영팀 입금 확인 대기 (v7.0)
   vbank_pending: {
     label:  "입금 확인 중",
-    sub:    "안내된 계좌로 입금해주시면 확인 후 확정됩니다",
+    sub:    "안내된 계좌로 입금해 주세요.",
     tone:   "bg-[#fce5cd] text-danger",   // v7.1 — 배경 FCE5CD(연한 살구) / 글자 FF2300 유지
     stripe: "bg-[#F6B26B]",
     icon:   Clock,
@@ -62,7 +64,7 @@ const STATUS_DISPLAY: Record<BookingStatus, { label: string; tone: string; strip
   // 취소 요청 중: 승인제 — 운영팀 환불 처리 대기 (v7.0)
   cancel_requested: {
     label:  "취소 요청 중",
-    sub:    "운영팀에서 환불 요청을 확인 중입니다",
+    sub:    "운영진이 취소 요청을 확인하고 있어요.",
     tone:   "bg-[#f4cccc] text-danger font-bold",   // 파스텔 붉은 배경 / 붉은 글자
     stripe: "bg-danger",
     icon:   Clock,
@@ -455,11 +457,6 @@ export default function MyPage() {
                 <span className="flex items-center gap-2"><ShoppingBag size={16} className="text-brand-point-ink" /> 장바구니</span>
                 <span className="bg-brand-point text-black text-xs font-black px-2 py-0.5 rounded-full tabular-nums">{cartTotalQty}</span>
               </a>
-              {userRole !== "admin" && (
-                <Link href="/mypage/account/" className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors no-underline">
-                  <UserCog size={16} className="text-brand-point-ink" /> 회원정보 수정
-                </Link>
-              )}
             </nav>
           </aside>
 
@@ -556,8 +553,8 @@ export default function MyPage() {
                                           <dd className="min-w-0 font-bold text-gray-800 break-keep">
                                             {/* 참가 구성 예약 — 날짜 + 내 회차 시각 (파티의 현재 회차 시각, api/bookings.php sessionTimes) */}
                                             {b.sessionTimes && b.sessionTimes.length > 0
-                                ? `${dateOnly(party.dateString)} ${b.sessionTimes.join(" · ")}`
-                                : party.dateString}
+                                ? `${tidyDateText(dateOnly(party.dateString))} ${b.sessionTimes.join(" · ")}`
+                                : tidyDateText(party.dateString)}
                                           </dd>
                                         </div>
                                         <div className="flex gap-2 min-w-0">
@@ -565,6 +562,26 @@ export default function MyPage() {
                                           <dd className="min-w-0 font-bold text-gray-800 break-keep">{party.location}</dd>
                                         </div>
                                       </dl>
+                                    )}
+
+                                    {/* 취소 요청 중 — 요청할 때 서버가 저장한 금액만 보여준다. 다시 계산하지 않는다. 금액이 없는 옛 예약은 금액 줄 없음 */}
+                                    {b.status === "cancel_requested" && (
+                                      <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm break-keep" data-testid="cancel-refund-info">
+                                        {b.refundRequestAmount === 0 ? (
+                                          <p className="font-bold text-gray-800">환불 규정에 따라 환불되는 금액이 없어요.</p>
+                                        ) : (
+                                          <>
+                                            {b.refundRequestAmount !== undefined && (
+                                              <p className="mb-1.5 flex items-center justify-between gap-3 font-bold text-gray-800">
+                                                환불 예정 금액 <span className="text-base font-black tabular-nums text-brand-black lg:text-lg">₩{b.refundRequestAmount.toLocaleString()}</span>
+                                              </p>
+                                            )}
+                                            <p className="font-medium leading-relaxed text-gray-600">
+                                              {b.paymentMethod === "vbank" ? "취소가 처리된 뒤 2일 안에 보내 드려요." : "취소가 처리된 뒤 카드사에 따라 영업일 3~5일 걸려요."}
+                                            </p>
+                                          </>
+                                        )}
+                                      </div>
                                     )}
 
                                     {/* 무통장 입금 안내 가이드 — '입금 확인 중' 상태일 때만 (v7.0) */}
@@ -586,7 +603,7 @@ export default function MyPage() {
                                         </dl>
                                         <div className="mt-3 pt-3 border-t border-[#F6B26B]/40 space-y-1.5">
                                           <p className="text-xs lg:text-[13px] text-gray-600 font-medium leading-relaxed break-keep">
-                                            현재 회원님의 입금 내역을 확인하고 있습니다. 운영팀에서 입금 확인을 완료하는 대로 ‘참가확정(또는 확정 대기 중)’ 상태로 변경되며, 안내 문자가 발송됩니다. 조금만 기다려 주세요!
+                                            {vbankNextText(party)}
                                           </p>
                                           <p className="text-xs lg:text-[13px] text-danger font-bold leading-relaxed break-keep">
                                             ※ 신청자명과 실제 입금자명이 다를 경우 확인이 늦어질 수 있으니, 다를 경우 고객센터나 1:1 문의로 꼭 말씀해 주세요.
@@ -597,14 +614,25 @@ export default function MyPage() {
                                   </div>
 
                                   {/* Action — 모바일: 카드 아래 꽉 찬 버튼 / lg: 오른쪽 아래 */}
+                                  <div className="mt-4 flex flex-shrink-0 flex-col gap-2 empty:hidden lg:mt-0 lg:items-end">
                                   {b.status === "paid_pending_profile" && (
                                     <Link
                                       href="/profile-setup/"
-                                      className="mt-4 lg:mt-0 w-full lg:w-auto flex-shrink-0 inline-flex items-center justify-center gap-1.5 bg-brand-black text-white px-5 py-3 rounded-xl font-black text-sm lg:text-base hover:bg-brand-point hover:text-black transition-all whitespace-nowrap text-center no-underline"
+                                      className="w-full lg:w-auto flex-shrink-0 inline-flex items-center justify-center gap-1.5 bg-brand-black text-white px-5 py-3 rounded-xl font-black text-sm lg:text-base hover:bg-brand-point hover:text-black transition-all whitespace-nowrap text-center no-underline"
                                     >
                                       <Pencil size={14} /> 프로필 카드 작성
                                     </Link>
                                   )}
+                                  {!partyEnded && canRequestCancel(b, party, kstYmd()) && (
+                                    <Link
+                                      href={`/mypage/cancel/?booking=${encodeURIComponent(b.id)}`}
+                                      className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-5 text-sm font-bold text-gray-700 no-underline whitespace-nowrap transition-colors hover:border-danger hover:text-danger lg:w-auto"
+                                      data-testid="booking-cancel"
+                                    >
+                                      예약 취소
+                                    </Link>
+                                  )}
+                                  </div>
                                 </div>
                               </div>
                             );
@@ -755,7 +783,7 @@ export default function MyPage() {
                             <dl className="mt-2.5 flex flex-wrap gap-x-8 gap-y-1 text-sm lg:text-base">
                               <div className="flex gap-2 min-w-0">
                                 <dt className="w-8 flex-shrink-0 pt-0.5 text-xs text-gray-500">일시</dt>
-                                <dd className="min-w-0 font-medium text-gray-700 break-keep lg:whitespace-nowrap">{party.dateString}</dd>
+                                <dd className="min-w-0 font-medium text-gray-700 break-keep lg:whitespace-nowrap">{tidyDateText(party.dateString)}</dd>
                               </div>
                               <div className="flex gap-2 min-w-0">
                                 <dt className="w-8 flex-shrink-0 pt-0.5 text-xs text-gray-500">장소</dt>
@@ -986,15 +1014,8 @@ export default function MyPage() {
               )}
             </section>
 
-            {/* 취소요청 + 회원탈퇴 — 콘텐츠 맨 아래 (모바일 가운데, lg 오른쪽) */}
+            {/* 회원탈퇴 — 콘텐츠 맨 아래 (모바일 가운데, lg 오른쪽) */}
             <div className="flex justify-center lg:justify-end items-center gap-5">
-              <Link
-                href="/mypage/cancel/"
-                className="text-xs md:text-sm text-gray-500 hover:text-danger underline underline-offset-4 px-1 -mx-1 py-3.5 -my-1.5 transition-colors no-underline-link"
-              >
-                취소요청
-              </Link>
-              <span className="text-gray-200" aria-hidden>|</span>
               <button
                 type="button"
                 onClick={() => {
@@ -1024,7 +1045,7 @@ export default function MyPage() {
                     alert(
                       "잠시만요! 아직 진행 중인 파티가 남아있어요.\n" +
                       "현재 진행 대기 중인 파티가 있습니다.\n" +
-                      "탈퇴 버튼 바로 옆에 있는 [취소요청] 버튼을 눌러 먼저 정리를 마쳐주세요.\n" +
+                      "내 예약 현황에서 [예약 취소]를 눌러 먼저 정리를 마쳐주세요.\n" +
                       "모든 신청 내역이 취소된 후에 회원 탈퇴가 가능합니다."
                     );
                     return;

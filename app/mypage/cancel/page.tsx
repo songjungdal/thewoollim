@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState, useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Calendar, MapPin, AlertTriangle, CheckCircle2, Info } from "lucide-react";
@@ -9,15 +9,17 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { useAuth } from "../../context/AuthContext";
 import { useParties } from "../../lib/useParties";
+import { canRequestCancel, tidyDateText } from "../../lib/bookingView";
 import { calculateRefund, refundRateLabel, REFUND_TABLE } from "../../lib/refund";
 import { kstYmd } from "../../lib/datetime";
 
-export default function CancelRequestPage() {
+function CancelRequest() {
   const { mounted, isLoggedIn, userEmail, bookings, refreshBookings } = useAuth();
   const PARTIES = useParties();
   const router = useRouter();
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // 마이페이지 예약 칸의 [예약 취소](?booking=예약번호)로 오면 그 예약이 선택된 채 열린다. 취소할 수 없는 번호면 아무것도 선택하지 않는다
+  const [selectedId, setSelectedId] = useState<string | null>(useSearchParams().get("booking"));
   const [submitting, setSubmitting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false); // 커스텀 확인 모달 (네이티브 confirm 대체)
 
@@ -30,15 +32,7 @@ export default function CancelRequestPage() {
   // 행사일이 '완전히 지난(오늘 이전)' 파티는 목록에서 제외. 단, 2일 전 ~ 당일(오늘 포함)은 노출 유지 (v5.x)
   const cancellable = useMemo(() => {
     const todayStr = kstYmd();   // 한국 날짜 — 기기 시간대와 무관
-    return bookings.filter(b => {
-      if (b.status === "cancelled" || b.status === "cancel_requested" || b.status === "refund_completed") return false;
-      const party = PARTIES.find(p => p.id === b.partyId);
-      // 관리자가 삭제한 파티(PARTIES 에 없음 → '파티 #N' 폴백) 건은 목록에서 제외.
-      if (!party) return false;
-      // calendarDate(YYYY-MM-DD) 가 오늘보다 이전이면(=완전히 과거) 제외. 오늘/미래는 유지.
-      if (party.calendarDate && party.calendarDate < todayStr) return false;
-      return true;
-    });
+    return bookings.filter(b => canRequestCancel(b, PARTIES.find(p => p.id === b.partyId), todayStr));
   }, [bookings, PARTIES]);
 
   const selected = selectedId ? cancellable.find(b => b.id === selectedId) ?? null : null;
@@ -157,7 +151,7 @@ export default function CancelRequestPage() {
                             )}
                           </h3>
                           <div className="flex flex-col gap-1.5 text-sm md:text-base text-gray-600 font-medium mb-3">
-                            {party && <span className="flex items-center gap-2"><Calendar size={14} className="text-brand-point-ink flex-shrink-0" /> {party.dateString}</span>}
+                            {party && <span className="flex items-center gap-2"><Calendar size={14} className="text-brand-point-ink flex-shrink-0" /> {tidyDateText(party.dateString)}</span>}
                             {party && <span className="flex items-center gap-2"><MapPin size={14} className="text-brand-point-ink flex-shrink-0" /> {party.location}</span>}
                           </div>
                           <div className="flex items-baseline justify-between gap-3 flex-wrap">
@@ -294,7 +288,7 @@ export default function CancelRequestPage() {
               <dl className="rounded-2xl bg-brand-lightgray/60 border border-gray-100 p-4 md:p-5 space-y-2.5 mb-4">
                 {[
                   { l: "대상", v: selected.optionName ? `${selectedParty.title} · ${selected.optionName}` : selectedParty.title },
-                  { l: "파티 일정", v: selectedParty.dateString },
+                  { l: "파티 일정", v: tidyDateText(selectedParty.dateString) },
                   { l: "결제 금액", v: `₩${(selected.total ?? selectedParty.price).toLocaleString()}` },
                 ].map(r => (
                   <div key={r.l} className="flex justify-between gap-3 items-baseline">
@@ -334,4 +328,8 @@ export default function CancelRequestPage() {
       </AnimatePresence>
     </div>
   );
+}
+
+export default function CancelRequestPage() {
+  return <Suspense fallback={null}><CancelRequest /></Suspense>;
 }

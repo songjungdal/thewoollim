@@ -12,7 +12,7 @@ export type PartyCtaState = {
   hardDisabled: boolean;   // 정원·자격 사유 — 누를 수 없음
   grayedOut: boolean;      // 회색 표시 (이미 신청한 파티는 회색이지만 누를 수 있음 — 마이페이지 안내)
   clickableGray: boolean;  // 회색이지만 누를 수 있음 (이미 신청한 파티)
-  label: string;           // 참가하기 / 이미 신청된 파티 / 모집 마감 / 남성 마감 / 여성 마감 / 참가 대상 아님
+  label: string;           // 참가하기 / 이미 신청된 파티 / 취소 요청 중 / 모집 마감 / 남성 마감 / 여성 마감 / 참가 대상 아님
 };
 
 /**
