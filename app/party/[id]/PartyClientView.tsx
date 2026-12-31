@@ -160,6 +160,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   // 참가 구성 파티는 회차별 인원도 함께 (withLiveCounts)
   const detailItem = baseItem ? withLiveCounts(baseItem, partyCounts[id]) : undefined;
   const hasItem = !!detailItem;
+  const showRoster = !!detailItem && detailItem.maleBooked + detailItem.femaleBooked > 0;
 
   // 방문자 측정 — 회차 화면을 열 때 한 번
   useEffect(() => { if (hasItem) track("view_party", { party_id: id }); }, [hasItem, id]);
@@ -249,7 +250,7 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   }, [jumpToPendingHash]);
   useEffect(() => {
     if (partiesLoaded && hasItem && detailReady) requestAnimationFrame(jumpToPendingHash);
-  }, [partiesLoaded, hasItem, detailReady, jumpToPendingHash]);
+  }, [partiesLoaded, hasItem, detailReady, showRoster, jumpToPendingHash]);
 
   // 파티 데이터를 아직 하나도 받지 못한 구간(빌드 시점 데이터에 이 id 가 없고 실시간 fetch 전) —
   // 실제로는 존재하는 파티도 못 찾은 것처럼 보이지 않도록 로딩 화면만 보여준다
@@ -513,12 +514,9 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   const femaleSeats = seatsOf("female");
   // 참가확정 인원 합계 — 결제만 끝난(확정 전) 신청자는 명단 카드로만 보이고 이 숫자에는 들어가지 않는다
   const totalConfirmed = detailItem.maleBooked + detailItem.femaleBooked;
-  const rosterCards = participants.male.length + participants.female.length;
   const rosterStatus: RosterStatus = stock.allFull || isExpired
     ? { kind: "full" }
-    : totalConfirmed === 0 && rosterCards === 0
-      ? { kind: "empty" }
-      : { kind: "open", total: totalConfirmed, cap: maleSeats.cap + femaleSeats.cap, remaining: maleSeats.remaining + femaleSeats.remaining };
+    : { kind: "open", total: totalConfirmed, cap: maleSeats.cap + femaleSeats.cap, remaining: maleSeats.remaining + femaleSeats.remaining };
 
   // 대상별 안내 (싱글/돌싱) — 필수 확인 사항 맨 끝 항목으로. 미지정·all 이면 없음.
   //   싱글 전용 경고는 신청 제한(checkEligibility)과 같게 혼인여부 "싱글"일 때만 — 대상별 "싱글"만으로는 띄우지 않는다 (2026-10-25)
@@ -558,23 +556,25 @@ export default function PartyClientView({ id, initialParties }: { id: string; in
   };
   const anchorProps = (anchor: AnchorId) => ({ id: anchor, "data-party-anchor": "", style: { scrollMarginTop: anchorOffset + ANCHOR_GAP } });
 
-  // 실시간 참가자 명단 (D-4) — 신청자가 없어도 섹션은 항상 보인다
-  blocks.push({
-    key: "participants", kind: "section", node: (
-      <section {...anchorProps("participants")} data-testid="participants">
-        <ParticipantsRoster
-          male={participants.male}
-          female={participants.female}
-          maleSeats={maleSeats}
-          femaleSeats={femaleSeats}
-          status={rosterStatus}
-          updatedAt={participantsAt}
-          hideProfile={partyType === "solo"}
-          titleClassName={SECTION_TITLE}
-        />
-      </section>
-    ),
-  });
+  // 실시간 참가자 명단 (D-4) — 참가확정이 1명 이상일 때만 보인다. 0명이면 섹션과 "실시간 참가자" 탭을 함께 숨긴다 (2026-12-31 사용자 요청)
+  if (showRoster) {
+    blocks.push({
+      key: "participants", kind: "section", node: (
+        <section {...anchorProps("participants")} data-testid="participants">
+          <ParticipantsRoster
+            male={participants.male}
+            female={participants.female}
+            maleSeats={maleSeats}
+            femaleSeats={femaleSeats}
+            status={rosterStatus}
+            updatedAt={participantsAt}
+            hideProfile={partyType === "solo"}
+            titleClassName={SECTION_TITLE}
+          />
+        </section>
+      ),
+    });
+  }
 
   // 사진 ① 참가 신청 방법 위
   pushPhotos("beforeApply");

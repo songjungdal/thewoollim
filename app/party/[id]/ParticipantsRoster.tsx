@@ -19,7 +19,6 @@ export type GenderSeats = { booked: number; cap: number; remaining: number; full
 /** 명단 제목 아래 한 줄 — 진행 중(참가확정 인원 기준) / 신청자 없음 / 마감 */
 export type RosterStatus =
   | { kind: "open"; total: number; cap: number; remaining: number }
-  | { kind: "empty" }
   | { kind: "full" };
 
 /**
@@ -169,8 +168,6 @@ export default function ParticipantsRoster({ male, female, maleSeats, femaleSeat
       <p className="mt-2 text-[14px] text-gray-700 md:text-[15px]" data-testid="roster-status">
         {status.kind === "full" ? (
           <span className="font-bold text-danger">모집이 마감됐어요</span>
-        ) : status.kind === "empty" ? (
-          <span className="font-bold text-brand-point-ink">모집을 시작했어요 · 첫 번째 참가자가 되어 보세요</span>
         ) : (
           <>
             총 <strong className="font-black text-brand-black">{status.total}</strong>명 참가확정 ·{" "}
