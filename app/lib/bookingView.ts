@@ -19,6 +19,9 @@ export function canRequestCancel(b: Booking, party: Party | undefined, todayYmd:
 /** 무통장 입금 확인 기록이 없는 상태에서 취소를 요청한 예약 — 환불 예정 금액 대신 보여주는 안내 */
 export const DEPOSIT_UNCONFIRMED_TEXT = "입금 확인 전에 취소를 요청했어요. 이미 입금하셨다면 고객센터로 알려 주세요.";
 
+/** 같은 예약의 취소 요청 전 화면 안내 */
+export const DEPOSIT_PENDING_TEXT = "아직 입금이 확인되지 않은 예약이에요. 이미 입금하셨다면 고객센터로 알려 주세요.";
+
 /** "2027년 01월 08일 (금) 20:00" → "2027년 1월 8일(금) 20:00". 모양이 다르면 그대로 */
 export const tidyDateText = (s: string): string =>
   (s || "").replace(/(\d{4})년 0?(\d{1,2})월 0?(\d{1,2})일 ?\(/, "$1년 $2월 $3일(");

@@ -10,7 +10,7 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { useAuth } from "../../context/AuthContext";
 import { useParties } from "../../lib/useParties";
-import { DEPOSIT_UNCONFIRMED_TEXT, canRequestCancel, tidyDateText } from "../../lib/bookingView";
+import { DEPOSIT_PENDING_TEXT, DEPOSIT_UNCONFIRMED_TEXT, canRequestCancel, tidyDateText } from "../../lib/bookingView";
 import { calculateRefund, refundRateLabel, REFUND_TABLE } from "../../lib/refund";
 import { kstYmd } from "../../lib/datetime";
 
@@ -41,6 +41,8 @@ function CancelRequest() {
   const refund = (selected && selectedParty)
     ? calculateRefund(selected.total ?? selectedParty.price, selectedParty.calendarDate)
     : null;
+  // 무통장인데 입금 확인 기록이 없으면 환불 비율·금액 대신 안내 문구를 보여준다 (접수 조건은 그대로)
+  const unpaid = !!selected?.depositUnconfirmed;
 
   // 취소 요청하기 버튼 → 환불 가능 기간 체크 후 커스텀 확인 모달 오픈 (네이티브 confirm 대체)
   const handleCancel = () => {
@@ -159,8 +161,10 @@ function CancelRequest() {
                             {party && <span className="flex items-center gap-2"><MapPin size={14} className="text-brand-point-ink flex-shrink-0" /> {party.location}</span>}
                           </div>
                           <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                            <span className="text-xs md:text-sm font-bold text-gray-500">결제 금액 <span className="text-brand-black tabular-nums ml-1">₩{(b.total ?? party?.price ?? 0).toLocaleString()}</span></span>
-                            {r && (
+                            <span className="text-xs md:text-sm font-bold text-gray-500">{b.depositUnconfirmed ? "신청 금액" : "결제 금액"} <span className="text-brand-black tabular-nums ml-1">₩{(b.total ?? party?.price ?? 0).toLocaleString()}</span></span>
+                            {b.depositUnconfirmed ? (
+                              <span className="text-xs md:text-sm font-black px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">입금 확인 전</span>
+                            ) : r && (
                               <span className={`text-xs md:text-sm font-black px-2.5 py-1 rounded-full ${
                                 r.rate === 1   ? "bg-emerald-100 text-emerald-800" :
                                 r.rate >= 0.5  ? "bg-amber-100 text-amber-800" :
@@ -186,16 +190,17 @@ function CancelRequest() {
               animate={{ opacity: 1, y: 0 }}
               className="bg-white rounded-2xl md:rounded-3xl p-5 md:p-7 border-2 border-brand-point/40 shadow-md mb-8 md:mb-10"
             >
-              <h3 className="font-black text-base md:text-lg mb-4">환불 예상 금액</h3>
+              <h3 className="font-black text-base md:text-lg mb-4">{unpaid ? "취소 안내" : "환불 예상 금액"}</h3>
               <dl className="space-y-2.5 text-sm md:text-base mb-5">
                 <div className="flex justify-between gap-3">
-                  <dt className="text-gray-500 font-medium">결제 금액</dt>
+                  <dt className="text-gray-500 font-medium">{unpaid ? "신청 금액" : "결제 금액"}</dt>
                   <dd className="font-bold tabular-nums">₩{(selected.total ?? selectedParty.price).toLocaleString()}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-gray-500 font-medium">파티까지 남은 일수</dt>
                   <dd className="font-bold">{refund.days < 0 ? "이미 종료" : `${refund.days}일`}</dd>
                 </div>
+                {!unpaid && (<>
                 <div className="flex justify-between gap-3">
                   <dt className="text-gray-500 font-medium">환불 비율</dt>
                   <dd className={`font-black ${refund.rate === 0 ? "text-red-600" : "text-brand-point-ink"}`}>{refund.label}</dd>
@@ -206,7 +211,11 @@ function CancelRequest() {
                     ₩{refund.refund.toLocaleString()}
                   </dd>
                 </div>
+                </>)}
               </dl>
+              {unpaid && (
+                <p className="mb-5 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm md:text-base font-bold leading-relaxed text-gray-800 break-keep" data-testid="deposit-pending">{DEPOSIT_PENDING_TEXT}</p>
+              )}
               {/* 환불 불가(rate 0)여도 버튼은 비활성화하지 않음 — 클릭 시 handleCancel 내부에서
                   경고 alert 후 return 으로 접수 차단 (v5.x). disabled 는 제출 중에만. */}
               <button
@@ -293,27 +302,29 @@ function CancelRequest() {
                 {[
                   { l: "대상", v: selected.optionName ? `${partyDisplayTitle(selectedParty)} · ${selected.optionName}` : partyDisplayTitle(selectedParty) },
                   { l: "파티 일정", v: tidyDateText(selectedParty.dateString) },
-                  { l: "결제 금액", v: `₩${(selected.total ?? selectedParty.price).toLocaleString()}` },
+                  { l: unpaid ? "신청 금액" : "결제 금액", v: `₩${(selected.total ?? selectedParty.price).toLocaleString()}` },
                 ].map(r => (
                   <div key={r.l} className="flex justify-between gap-3 items-baseline">
                     <dt className="text-gray-500 font-bold text-sm md:text-base flex-shrink-0">{r.l}</dt>
                     <dd className="font-black text-base md:text-lg text-brand-black text-right break-keep">{r.v}</dd>
                   </div>
                 ))}
-                <div className="flex justify-between gap-3 items-baseline pt-2.5 border-t border-gray-200/70">
+                {!unpaid && <div className="flex justify-between gap-3 items-baseline pt-2.5 border-t border-gray-200/70">
                   <dt className="text-gray-500 font-bold text-sm md:text-base flex-shrink-0">환불 예정</dt>
                   <dd className="font-black text-lg md:text-xl text-brand-point-ink text-right">
                     ₩{refund.refund.toLocaleString()} <span className="text-xs md:text-sm font-bold text-gray-500">({refund.label})</span>
                   </dd>
-                </div>
+                </div>}
               </dl>
 
               {/* 안내 문구 — 보조 폰트 */}
               <div className="text-xs md:text-sm text-gray-600 font-medium leading-relaxed break-keep space-y-2 mb-6">
-                <p>취소를 진행하시면 운영팀으로 환불 요청이 접수돼요. 위 환불 예정 금액은 오늘 요청 기준으로 확정되고, 처리 날짜에 따라 줄어들지 않아요.</p>
+                {unpaid
+                  ? <><p>취소를 진행하시면 운영팀으로 취소 요청이 접수돼요.</p><p className="font-bold text-brand-black">{DEPOSIT_PENDING_TEXT}</p></>
+                  : <p>취소를 진행하시면 운영팀으로 환불 요청이 접수돼요. 위 환불 예정 금액은 오늘 요청 기준으로 확정되고, 처리 날짜에 따라 줄어들지 않아요.</p>}
                 <p className="text-gray-500">※ 성비와 좌석을 다시 맞춰야 해서 바로 취소되지 않을 수 있어요.</p>
-                <p><span className="font-bold text-brand-black">카드 결제 :</span> 운영팀 확인 후 결제하신 카드사를 통해 취소 처리해요. (카드사에 따라 영업일 기준 3~5일 소요)</p>
-                <p><span className="font-bold text-brand-black">무통장 입금 :</span> 운영팀에서 확인 후, 환불받으실 계좌번호로 직접 송금해 드려요.</p>
+                {!unpaid && <><p><span className="font-bold text-brand-black">카드 결제 :</span> 운영팀 확인 후 결제하신 카드사를 통해 취소 처리해요. (카드사에 따라 영업일 기준 3~5일 소요)</p>
+                <p><span className="font-bold text-brand-black">무통장 입금 :</span> 운영팀에서 확인 후, 환불받으실 계좌번호로 직접 송금해 드려요.</p></>}
               </div>
 
               <div className="flex gap-3">
