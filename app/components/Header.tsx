@@ -6,11 +6,16 @@ import Image from "next/image";
 import { Menu, X, ShoppingBag } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
+import { withRedirect } from "../lib/verification";
+import { isPartyPath } from "../lib/welcome";
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pathname = usePathname();
   const { isLoggedIn, mounted, cart } = useAuth();
+  // 회차 화면에서 로그인하면 그 회차로 돌아온다. pathname 에는 ? 뒤 값(광고 꼬리표 등)이 없다. 그 밖의 화면은 메인으로 (docs/specs/apply-flow-copy-cleanup.md A-1)
+  const here = `${pathname.replace(/\/+$/, "")}/`;
+  const loginHref = isPartyPath(here) ? withRedirect("/login/", here) : "/login";
   
   const handleScroll = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     if (pathname === "/") {
@@ -77,7 +82,7 @@ export default function Header() {
             </div>
           ) : (
             <Link
-              href="/login"
+              href={loginHref}
               className="inline-block shrink-0 whitespace-nowrap px-1 py-1.5 origin-center text-brand-point font-bold hover:scale-[1.2] transition-all duration-300 ease-in-out"
             >
               로그인
@@ -103,7 +108,7 @@ export default function Header() {
               마이페이지 {cart.length > 0 && <span className="bg-brand-point text-black text-xs font-black w-4 h-4 rounded-full flex items-center justify-center">{cart.reduce((s, i) => s + (i.quantity ?? 1), 0)}</span>}
             </Link>
           ) : (
-            <Link href="/login" className="py-2.5 text-brand-point font-bold" onClick={() => setIsMenuOpen(false)}>로그인</Link>
+            <Link href={loginHref} className="py-2.5 text-brand-point font-bold" onClick={() => setIsMenuOpen(false)}>로그인</Link>
           )}
         </div>
       )}

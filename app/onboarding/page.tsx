@@ -7,6 +7,7 @@ import { User, Phone, Cake, Heart } from "lucide-react";
 import Image from "next/image";
 import { useAuth, isCoreProfileComplete } from "../context/AuthContext";
 import { snoozeOnboarding } from "../lib/onboardingSnooze";
+import { forgetWelcome } from "../lib/welcome";
 import { goToReturnPath, safeReturnPath, withRedirect } from "../lib/verification";
 
 /** ?redirect= — 이 화면에 오기 전에 보던 주소. 저장하면 그 화면으로 돌아간다 */
@@ -240,6 +241,7 @@ export default function OnboardingPage() {
               // 알림 최우선 → [확인] 후 마이페이지로 이동 (목적지 / → /mypage 변경)
               alert("프로필 정보를 입력하셔야 어울림 파티에 참가하실 수 있습니다. 마이페이지 [정보수정]을 통해 프로필 정보를 완성해 주세요.");
               snoozeOnboarding();
+              forgetWelcome();
               router.push("/mypage");
             }}
             disabled={submitting}

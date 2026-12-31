@@ -7,6 +7,7 @@ import Link from "next/link";
 import Header from "./components/Header";
 import HeroSlider from "./components/HeroSlider";
 import PartyCalendar from "./components/PartyCalendar";
+import WelcomeNotice from "./components/WelcomeNotice";
 import HomeGuide from "./components/HomeGuide";
 import Footer from "./components/Footer";
 import ReviewBoard from "./components/ReviewBoard";
@@ -16,6 +17,7 @@ import GalleryLightbox from "./components/gallery/GalleryLightbox";
 import type { GalleryItem } from "./components/gallery/types";
 import { FAQS, type Party, type MemberCard } from "./lib/data";
 import { usePartiesLive } from "./lib/useParties";
+import { useWelcome } from "./lib/welcome";
 import { useMinuteNow } from "./lib/useMinuteNow";
 import { partyWhenText, partyKindText, partyTargetText } from "./lib/partySummary";
 
@@ -45,6 +47,7 @@ const GALLERY_FALLBACK: GalleryItem[] = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({
  * 그 일정은 오래된 값일 수 있어 화면에는 쓰지 않고, 자바스크립트를 쓰지 않는 검색엔진용 목록(noscript)에만 넣는다.
  */
 export default function HomeClient({ initialParties = [] }: { initialParties?: Party[] }) {
+  const welcome = useWelcome("/");   // 회차 없이 가입하고 막 들어왔으면 달력 위 안내 (docs/specs/apply-flow-copy-cleanup.md A-2)
   const [faqOpenIndex, setFaqOpenIndex] = useState<number | null>(null);   // FAQ — 처음엔 모두 접어 둔다
   const [selectedGalleryIndex, setSelectedGalleryIndex] = useState<number | null>(null);   // 라이트박스로 크게 보는 사진 순번
   const [galleryAllOpen, setGalleryAllOpen] = useState(false);   // 현장스케치 "전체 사진 보기" 시트
@@ -155,6 +158,12 @@ export default function HomeClient({ initialParties = [] }: { initialParties?: P
       <main className="flex-1">
         {/* 낮은 띠 모양 롤링 히어로 (1번 브랜드 + 모집중 파티 최대 3장, app/components/HeroSlider.tsx) */}
         <HeroSlider />
+
+        {welcome && (
+          <div className="bg-white px-4 pt-6 md:px-6 md:pt-10">
+            <WelcomeNotice className="mx-auto max-w-[1120px]" title="가입이 끝났어요!" body="참가할 날짜를 골라 주세요." />
+          </div>
+        )}
 
         {/* 달력 — 회차 고르기 (#schedule, #apply 모두 여기) */}
         <PartyCalendar parties={PARTIES} loadState={partiesState} onReload={reloadParties} now={now} />
